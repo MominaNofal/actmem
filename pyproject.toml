@@ -7,6 +7,7 @@ name = "actmem"
 version = "0.1.0"
 description = "A memory layer for action-taking agents, built from records of what happens in a system of record."
 readme = "README.md"
+license = { text = "MIT" }
 requires-python = ">=3.9"
 dependencies = []
 
