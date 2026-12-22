@@ -2,7 +2,7 @@
 
 The user implements three methods; the library calls nothing else on the store.
 
-* Each container is one string, so any store that can hold a string works.
+* Containers and the reserved per-user index each occupy one string.
 * There is no delete: a container, once created, stays.
 * When two writes collide, the last one wins.
 """
@@ -14,6 +14,8 @@ import os
 import threading
 from pathlib import Path
 from typing import Dict, List, Protocol, runtime_checkable
+
+INDEX_ADDRESS = "__index__"
 
 
 @runtime_checkable

@@ -3,22 +3,22 @@
 import json
 import unittest
 
-from actmem import Container, IndexInput, InMemoryStore, Memory, PlaceholderKeys
+from actmem import IndexInput, InMemoryStore, Memory, PlaceholderKeys
 
 
 def model(prompt):
-    if prompt.startswith("Generate two searchable descriptions"):
-        event = json.loads(prompt.split("\n", 1)[1])["record"]
-        return json.dumps({
-            "task_description": event["title"],
-            "applicability_description": "repair missing metering",
-            # Only the integration should be able to set either of these.
-            "exact_keys": ["task:invented"],
-            "signals": {"gap": "partial"},
-        })
-    if prompt.endswith("UPDATED FIELDS\n"):
-        return '{"repair": {"status": "saved"}}'
-    return "Saved repair."
+    event = json.loads(prompt.rsplit("\nINPUT\n", 1)[1]).get("record", {})
+    return json.dumps({
+        "kind": "case",
+        "status": "active",
+        "fields": {"repair": {"status": "saved"}},
+        "summary": "Saved repair.",
+        "task_description": event.get("title"),
+        "applicability_description": "repair missing metering",
+        # Only the integration should be able to set either of these.
+        "exact_keys": ["task:invented"],
+        "signals": {"gap": "partial"},
+    })
 
 
 class IndexTests(unittest.TestCase):
@@ -81,22 +81,15 @@ class IndexTests(unittest.TestCase):
         ), create=True).disposition, "pending")
         self.assertEqual(self.memory.recall("other", "repair missing metering"), [])
 
-    def test_placeholder_keys_remain_readable_and_custom_keys_still_join(self):
+    def test_explicit_placeholder_boundary_still_joins(self):
         event = {"title": "repair missing metering"}
-        legacy = PlaceholderKeys()
-        self.memory.store.save("ops", "old", Container(key=legacy.key(event)).dumps())
-        self.assertGreater(self.memory.recall("ops", "repair missing metering")[0].score, 0)
-        old_mode = Memory(self.memory.store, model, keys=legacy)
-        self.assertEqual(old_mode.record("ops", event).address, "old")
-        self.assertEqual(self.memory.record("ops", event, address="old").address, "old")
-        self.assertIsNotNone(self.memory.recall("ops", "repair")[0].index)
+        memory = Memory(self.memory.store, model, keys=PlaceholderKeys())
+        first = memory.record("ops", event)
+        second = memory.record("ops", event)
+        self.assertEqual(second.address, first.address)
 
     def test_invalid_index_response_uses_source_title(self):
-        def fields_only(prompt):
-            if prompt.startswith("Generate two searchable descriptions"):
-                return "{"
-            return model(prompt)
-        memory = Memory(InMemoryStore(), fields_only)
+        memory = Memory(InMemoryStore(), model)
         memory.record("ops", {"task": {"title": "Recover February usage"}})
         self.assertEqual(memory.recall("ops", "February")[0].index.task_description,
                          "Recover February usage")

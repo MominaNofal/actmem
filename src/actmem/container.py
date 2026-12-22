@@ -3,7 +3,9 @@
 The library owns this format. A container is stored as one JSON string::
 
     {
-      "version": 1,
+      "kind": "case",
+      "status": "active",
+      "write_count": 1,
       "key": "<output of key()>",
       "standing": 0,
       "summary": "Two loans. Loan A is paid monthly. Loan B is paid off.",
@@ -22,11 +24,11 @@ from __future__ import annotations
 import json
 import uuid
 from dataclasses import dataclass, field
-from typing import Any, Dict
-
-FORMAT_VERSION = 1
+from typing import Any, Dict, Literal
 
 Fields = Dict[str, Dict[str, str]]
+Kind = Literal["case", "workflow"]
+Status = Literal["active", "resolved"]
 
 
 class ContainerFormatError(ValueError):
@@ -44,16 +46,20 @@ class Container:
     standing: float = 0
     summary: str = ""
     fields: Fields = field(default_factory=dict)
-    version: int = FORMAT_VERSION
+    kind: Kind = "case"
+    status: Status = "active"
+    write_count: int = 0
 
     def dumps(self) -> str:
         return json.dumps(
             {
-                "version": self.version,
                 "key": self.key,
                 "standing": self.standing,
                 "summary": self.summary,
                 "fields": self.fields,
+                "kind": self.kind,
+                "status": self.status,
+                "write_count": self.write_count,
             },
             ensure_ascii=False,
         )
@@ -66,9 +72,13 @@ class Container:
             raise ContainerFormatError(f"container is not JSON: {exc}") from exc
         if not isinstance(data, dict):
             raise ContainerFormatError("container must be a JSON object")
-        version = data.get("version")
-        if version != FORMAT_VERSION:
-            raise ContainerFormatError(f"unsupported container version: {version!r}")
+        kind = data.get("kind")
+        status = data.get("status")
+        write_count = data.get("write_count")
+        if kind not in ("case", "workflow") or status not in ("active", "resolved"):
+            raise ContainerFormatError("invalid container kind or status")
+        if type(write_count) is not int or write_count < 0:
+            raise ContainerFormatError("write_count must be a nonnegative integer")
         fields = data.get("fields", {})
         if not isinstance(fields, dict):
             raise ContainerFormatError("container 'fields' must be an object")
@@ -77,7 +87,9 @@ class Container:
             standing=data.get("standing", 0),
             summary=str(data.get("summary", "")),
             fields=normalize_fields(fields),
-            version=version,
+            kind=kind,
+            status=status,
+            write_count=write_count,
         )
 
 

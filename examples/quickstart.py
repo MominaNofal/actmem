@@ -6,18 +6,45 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from actmem import IndexInput, InMemoryStore, Memory  # noqa: E402
+from actmem import Container, HybridKeys, IndexInput, InMemoryStore, Memory  # noqa: E402
 
 
 def stub_llm(prompt: str) -> str:
-    if prompt.startswith("Generate two searchable descriptions"):
-        return json.dumps({
-            "task_description": "February EU usage replay saved for Billing Ops review",
-            "applicability_description": "Fill missing metering rows after a partial ingestion gap",
-        })
-    if prompt.endswith("UPDATED FIELDS\n"):
-        return '{"usage replay": {"write mode": "insert missing only", "status": "saved for review"}}'
-    return "Usage replay saved for review. Insert missing rows only."
+    update = json.loads(prompt.rsplit("\nINPUT\n", 1)[1])
+    record = update.get("record", {})
+    loan = record.get("loan_id")
+    return json.dumps({
+        "kind": "case",
+        "status": "active",
+        "fields": {"loan": {"id": loan}} if loan else {
+            "usage replay": {"write mode": "insert missing only", "status": "saved for review"},
+        },
+        "summary": f"Acme Bank working capital loan {loan}" if loan else
+        "Usage replay saved for review. Insert missing rows only.",
+        "task_description": "February EU usage replay saved for Billing Ops review",
+        "applicability_description": "Fill missing metering rows after a partial ingestion gap",
+    })
+
+
+def hybrid_demo() -> None:
+    # Both loans deliberately have identical vectors to demonstrate ID separation.
+    def embed(texts):
+        return [[1.0, 0.0] for _ in texts]
+
+    store = InMemoryStore()
+    keys = HybridKeys(embed=embed)
+    first_loan = {"loan_id": "L-100", "description": "Acme Bank working capital loan"}
+    # Seed a single container directly to simulate a store without a manifest.
+    store.save("bookkeeping", "existing-loan", Container(
+        key=keys.key(first_loan), summary="Acme Bank working capital loan L-100",
+    ).dumps())
+    memory = Memory(store=store, llm=stub_llm, keys=keys)
+    second = memory.record("bookkeeping", {**first_loan, "loan_id": "L-200"})
+    assert second.disposition == "opened"
+    assert memory.recall("bookkeeping", "loan:L-100")[0].address == "existing-loan"
+    assert memory.recall("bookkeeping", "loan:L-200")[0].address == second.address
+    assert len(json.loads(store.load("bookkeeping", "__index__"))["entries"]) == 2
+    print("Hybrid lookup: both loans remained distinct after building the manifest.")
 
 
 def main() -> None:
@@ -67,3 +94,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+    hybrid_demo()

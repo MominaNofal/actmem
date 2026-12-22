@@ -5,23 +5,18 @@ from __future__ import annotations
 import json
 import logging
 import re
-from dataclasses import dataclass, field, replace
-from typing import Any, Callable, Dict, Iterable, List, Literal, Mapping, Optional, Tuple
+import threading
+from dataclasses import asdict, dataclass, field, replace
+from typing import Any, Callable, Iterable, Literal, Mapping, Optional
 
 from . import prompts
-from .container import Container, Fields, new_address, normalize_fields
-from .index import (
-    IndexInput,
-    IndexMatch,
-    SemanticKeys,
-    fallback_index,
-    generation_prompt,
-    parse_descriptions,
-)
-from .keys import EmbedFn, KeyBoundary
-from .store import Store
+from .container import Container, Fields, Kind, Status, new_address, normalize_fields
+from .index import IndexInput, IndexMatch, SemanticKeys, fallback_index
+from .keys import EmbedFn, HybridKeys, KeyBoundary, Query, _extract_identifiers, _identity_conflicts
+from .store import INDEX_ADDRESS, Store
 
 log = logging.getLogger("actmem")
+_INDEX_LOCK = threading.RLock()
 
 LLM = Callable[[str], str]
 Action = Literal["+1", "downvote", "append"]
@@ -31,19 +26,14 @@ Action = Literal["+1", "downvote", "append"]
 class Settings:
     """Defaults the implementer sets. All are configurable."""
 
-    #: Minimum text score to show a candidate on write. Custom key boundaries
-    #: use this threshold for automatic joins.
-    match_cutoff: float = 0.5
-    #: How many containers ``recall`` returns.
+    # None selects 0.72 for HybridKeys and 0.5 for other keys.
+    match_cutoff: Optional[float] = None
     matches_returned: int = 3
-    #: How far a ``+1`` raises standing and a ``downvote`` lowers it.
     vote_size: float = 1.0
-    #: Ranking is ``score + standing_weight * standing``. Must be >= 0 so that
-    #: lower standing never ranks a container higher.
     standing_weight: float = 0.05
-    #: Extra attempts when the write model's output cannot be read. After the
-    #: last attempt the stored container is left unchanged.
     write_retries: int = 1
+    recall_min_score: float = 0.0
+    resolved_penalty: float = 0.25
 
     def __post_init__(self) -> None:
         if self.standing_weight < 0:
@@ -54,11 +44,15 @@ class Settings:
             raise ValueError("matches_returned must be >= 1")
         if self.write_retries < 0:
             raise ValueError("write_retries must be >= 0")
+        if not 0 <= self.recall_min_score <= 1:
+            raise ValueError("recall_min_score must be between 0 and 1")
+        if self.resolved_penalty < 0:
+            raise ValueError("resolved_penalty must be >= 0")
 
 
 @dataclass
 class Match:
-    """One result of ``recall``."""
+    """A recalled memory, or lightweight candidate metadata returned by record."""
 
     address: str
     summary: str
@@ -67,15 +61,37 @@ class Match:
     standing: float
     index: Optional[IndexInput] = None
     reasons: Optional[IndexMatch] = None
+    kind: Kind = "case"
+    status: Status = "active"
 
 
 @dataclass(frozen=True)
 class RecordResult:
-    """The outcome of trying to record an observation."""
-
     disposition: Literal["opened", "attached", "pending", "write_failed"]
     address: Optional[str] = None
     candidates: tuple[Match, ...] = ()
+
+
+@dataclass(frozen=True)
+class IndexEntry:
+    key: str
+    standing: float
+    kind: Kind
+    status: Status
+
+    @classmethod
+    def from_container(cls, container: Container) -> IndexEntry:
+        return cls(container.key, container.standing, container.kind, container.status)
+
+
+@dataclass(frozen=True)
+class WriteResult:
+    kind: Kind
+    status: Status
+    fields: Fields
+    summary: str
+    task_description: str = ""
+    applicability_description: str = ""
 
 
 class WriteModelError(RuntimeError):
@@ -84,18 +100,7 @@ class WriteModelError(RuntimeError):
 
 @dataclass
 class Memory:
-    """A memory layer for one application.
-
-    Args:
-        store: The storage adapter (``save``, ``load``, ``list``).
-        llm: The language model, text in and text out. Used as the write model.
-        embed: Optional embedding model, a list of texts in and a list of
-            vectors out. Used only inside the key boundary.
-        keys: The key boundary. Defaults to ``SemanticKeys(embed)``.
-        guidance: Optional guidance for the write model, appended to the
-            library's instructions.
-        settings: Tunable defaults.
-    """
+    """Store and recall memories using a text-in/text-out write model."""
 
     store: Store
     llm: LLM
@@ -107,8 +112,9 @@ class Memory:
     def __post_init__(self) -> None:
         if self.keys is None:
             self.keys = SemanticKeys(self.embed)
-
-    # ------------------------------------------------------------------ record
+        if self.settings.match_cutoff is None:
+            cutoff = 0.72 if isinstance(self.keys, HybridKeys) else 0.5
+            self.settings = replace(self.settings, match_cutoff=cutoff)
 
     def record(
         self,
@@ -120,122 +126,97 @@ class Memory:
         address: Optional[str] = None,
         create: Optional[bool] = None,
     ) -> RecordResult:
-        """Record an observation, or return its candidates for review.
-
-        A pending observation can be submitted again with a reviewed address.
-        Set create=True to open a distinct memory despite fuzzy candidates, or
-        create=False to require an existing match even when no candidates appear.
-        """
+        """Record an observation or return its candidate addresses for review."""
         if not isinstance(record, Mapping):
             raise TypeError("record must be a JSON object (a mapping)")
-        assert self.keys is not None
-        containers = dict(self._load_all(user))
-        candidates: tuple[Match, ...] = ()
-        if isinstance(self.keys, SemanticKeys):
-            proposed = self._describe_index(record, note, index or IndexInput())
-            ranked = self._semantic_matches(containers, proposed)
-            exact = [m for m in ranked if m.reasons and m.reasons.exact_keys]
-            eligible = [m for m in ranked if m.reasons and m.reasons.qualifies]
-            candidates = tuple(
-                m for m in ranked if m.score >= self.settings.match_cutoff
-                or (m.reasons and (m.reasons.exact_keys or m.reasons.supporting))
-            )
-            if len(exact) > 1 or (address is not None and exact and exact[0].address != address):
-                return RecordResult("pending", candidates=candidates)
-            if address is not None and address not in containers:
-                raise KeyError(address)
-            if address is None:
-                if exact:
-                    address = exact[0].address
-                elif create is not True and len(eligible) == 1:
-                    address = eligible[0].address
-                elif create is False or (candidates and create is not True):
-                    return RecordResult("pending", candidates=candidates)
-            container = containers[address] if address is not None else Container()
-            new_key = self.keys.update(proposed, container.key or None)
-        else:
-            if index is not None or address is not None or create is not None:
-                raise ValueError("index routing options require SemanticKeys")
-            best = max(
-                ((self.keys.score(record, saved.key), addr) for addr, saved in containers.items()),
-                key=lambda item: item[0],
-                default=None,
-            )
-            address = best[1] if best and best[0] >= self.settings.match_cutoff else None
-            container = containers[address] if address is not None else Container()
-            new_key = self.keys.key(record, container.key if address is not None else None)
+        assert self.keys is not None and self.settings.match_cutoff is not None
+        semantic = isinstance(self.keys, SemanticKeys)
+        if not semantic and any(value is not None for value in (index, address, create)):
+            raise ValueError("index routing options require SemanticKeys")
+        entries = self._load_index(user)
+        if address is not None and address not in entries:
+            raise KeyError(address)
+        proposed = self._record_index(record, note, index) if semantic else None
+        matches = self._match_entries(entries, proposed if proposed is not None else record, note)
+        exact = [m for m in matches if m.reasons and m.reasons.exact_keys]
+        candidates = tuple(sorted(
+            (m for m in matches if m.score >= self.settings.match_cutoff
+             or (m.reasons and (m.reasons.exact_keys or m.reasons.supporting))),
+            key=self._rank, reverse=True,
+        ))
 
+        if len(exact) > 1 or (address is not None and exact and exact[0].address != address):
+            return RecordResult("pending", candidates=candidates)
+        if exact:
+            address = exact[0].address
+        elif semantic and address is None and create is not True:
+            eligible = [m for m in candidates if m.reasons and m.reasons.qualifies]
+            if len(eligible) == 1:
+                address = eligible[0].address
+            elif create is False or candidates:
+                return RecordResult("pending", candidates=candidates)
+        elif not semantic:
+            compatible = [m for m in candidates if not (m.reasons and m.reasons.conflicting)]
+            best = max(compatible, key=lambda m: m.score, default=None)
+            address = best.address if best is not None else None
+
+        container = self._load_container(user, address) if address is not None else Container()
+        current = container.key if address is not None else None
+        describe = semantic and (
+            current is None or SemanticKeys.load(current) is None
+        ) and not (index and index.task_description and index.applicability_description)
+        prompt = prompts.write_prompt_for_record(
+            record, note, container.fields, container.kind, container.status, self.guidance,
+            describe_index=describe,
+        )
         try:
-            fields = self._write_fields(
-                prompts.fields_prompt_for_record(record, note, container.fields, self.guidance)
-            )
-            summary = self._write_summary(fields)
+            result = self._write_container(prompt)
+            self._apply_write(container, result)
         except WriteModelError as exc:
             log.warning("record for user %s skipped: %s", user, exc)
             return RecordResult("write_failed", candidates=candidates)
 
-        container.fields = fields
-        container.summary = summary
-        container.key = new_key
+        if isinstance(self.keys, SemanticKeys):
+            assert proposed is not None
+            if describe:
+                proposed = replace(
+                    proposed,
+                    task_description=(index.task_description if index else "")
+                    or result.task_description or proposed.task_description,
+                    applicability_description=proposed.applicability_description
+                    or result.applicability_description,
+                )
+            container.key = self.keys.update(proposed, current)
+        elif isinstance(self.keys, HybridKeys):
+            container.key = self.keys.key_from_container(container.summary, container.fields, record, current)
+        else:
+            container.key = self.keys.key(record, current)
+
         target = address if address is not None else new_address()
-        self.store.save(user, target, container.dumps())
+        self._save_container(user, target, container)
         return RecordResult("attached" if address is not None else "opened", target, candidates)
 
-    # ------------------------------------------------------------------ recall
-
-    def recall(self, user: str, task: str | IndexInput) -> List[Match]:
-        """Return ranked memories for a text or structured query."""
-        assert self.keys is not None
-        containers = dict(self._load_all(user))
-        if isinstance(self.keys, SemanticKeys):
-            query = task if isinstance(task, IndexInput) else IndexInput(task_description=task)
-            return self._semantic_matches(containers, query)[:self.settings.matches_returned]
-        if isinstance(task, IndexInput):
+    def recall(self, user: str, task: str | IndexInput) -> list[Match]:
+        """Rank the index and load the top matching memories."""
+        if isinstance(task, IndexInput) and not isinstance(self.keys, SemanticKeys):
             raise ValueError("structured recall requires SemanticKeys")
-        ranked = [
-            Match(address, saved.summary, saved.fields, self.keys.score(task, saved.key), saved.standing)
-            for address, saved in containers.items()
+        matches = self._match_entries(self._load_index(user), task)
+        matches = [
+            m for m in matches if m.score >= self.settings.recall_min_score
+            or (m.reasons and m.reasons.exact_keys)
         ]
-        ranked.sort(key=self._rank, reverse=True)
-        return ranked[:self.settings.matches_returned]
-
-    def _rank(self, match: Match) -> float:
-        return match.score + self.settings.standing_weight * match.standing
-
-    def _semantic_matches(self, containers: Dict[str, Container], query: IndexInput) -> List[Match]:
-        assert isinstance(self.keys, SemanticKeys)
-        ranked = []
-        for address, saved in containers.items():
-            reasons = self.keys.match(query, saved.key)
-            ranked.append(Match(
-                address, saved.summary, saved.fields, reasons.score, saved.standing,
-                self.keys.load(saved.key), reasons,
-            ))
-        ranked.sort(key=lambda m: (
-            bool(m.reasons and m.reasons.exact_keys),
-            not bool(m.reasons and m.reasons.conflicting),
-            self._rank(m),
-        ), reverse=True)
-        return ranked
-
-    def _describe_index(
-        self, record: Mapping[str, Any], note: Optional[str], index: IndexInput
-    ) -> IndexInput:
-        if index.task_description and index.applicability_description:
-            return index
-        try:
-            described = self._call(
-                generation_prompt(record, index, note),
-                lambda text: parse_descriptions(_parse_object(text), index),
-            )
-        except WriteModelError:
-            described = index
-        return replace(
-            described,
-            task_description=described.task_description or fallback_index(record, note).task_description,
-        )
-
-    # ---------------------------------------------------------------- feedback
+        matches.sort(key=self._rank, reverse=True)
+        result = []
+        for match in matches:
+            try:
+                container = self._load_container(user, match.address)
+            except (KeyError, ValueError) as exc:
+                log.warning("skipping unreadable container %s for user %s: %s", match.address, user, exc)
+                continue
+            result.append(replace(match, summary=container.summary, fields=container.fields))
+            if len(result) == self.settings.matches_returned:
+                break
+        return result
 
     def feedback(
         self,
@@ -246,97 +227,196 @@ class Memory:
         *,
         index: Optional[IndexInput] = None,
     ) -> None:
-        """The agent finished. Vote on, or append to, the containers it used."""
-        if isinstance(addresses, str):
-            addresses = [addresses]
-        addresses = list(addresses)
+        """Vote on a memory or update its contents and confirmed index."""
+        addresses = [addresses] if isinstance(addresses, str) else list(addresses)
+        if action not in ("+1", "downvote", "append"):
+            raise ValueError(f"unknown action {action!r}; use '+1', 'downvote' or 'append'")
         if index is not None:
             if action != "append" or not isinstance(self.keys, SemanticKeys) or len(addresses) != 1:
                 raise ValueError("a confirmed index update requires one address and semantic append")
-            for other_address, other in self._load_all(user):
-                if other_address != addresses[0] and self.keys.match(
-                    IndexInput(exact_keys=index.exact_keys), other.key
-                ).exact_keys:
-                    raise ValueError("an exact key already belongs to another memory")
+        if action == "append" and not content and index is None:
+            raise ValueError("append needs content or an index update")
 
-        if action in ("+1", "downvote"):
-            delta = self.settings.vote_size if action == "+1" else -self.settings.vote_size
-            for address in addresses:
-                container = Container.loads(self.store.load(user, address))
-                container.standing += delta
-                self.store.save(user, address, container.dumps())
-            return
-
-        if action == "append":
-            if not content and index is None:
-                raise ValueError("append needs content or an index update")
-            for address in addresses:
-                container = Container.loads(self.store.load(user, address))
-                try:
-                    if content:
-                        container.fields = self._write_fields(
-                            prompts.fields_prompt_for_append(content, container.fields, self.guidance)
-                        )
-                        container.summary = self._write_summary(container.fields)
-                except WriteModelError as exc:
-                    log.warning("append to %s for user %s skipped: %s", address, user, exc)
-                    continue
+        for address in addresses:
+            container = self._load_container(user, address)
+            if action == "append":
+                if content:
+                    prompt = prompts.write_prompt_for_append(
+                        content, container.fields, container.kind, container.status, self.guidance,
+                    )
+                    try:
+                        self._apply_write(container, self._write_container(prompt))
+                    except WriteModelError as exc:
+                        log.warning("append to %s for user %s skipped: %s", address, user, exc)
+                        continue
                 if index is not None:
                     assert isinstance(self.keys, SemanticKeys)
                     container.key = self.keys.update(index, container.key, confirmed=True)
-                self.store.save(user, address, container.dumps())
-            return
+                elif isinstance(self.keys, HybridKeys):
+                    container.key = self.keys.key_from_container(
+                        container.summary, container.fields, {}, container.key,
+                    )
+            else:
+                delta = self.settings.vote_size if action == "+1" else -self.settings.vote_size
+                container.standing += delta
+            self._save_container(user, address, container, index.exact_keys if index else ())
 
-        raise ValueError(f"unknown action {action!r}; use '+1', 'downvote' or 'append'")
+    @staticmethod
+    def _record_index(
+        record: Mapping[str, Any], note: Optional[str], index: Optional[IndexInput],
+    ) -> IndexInput:
+        fallback = fallback_index(record, note)
+        if index is None:
+            return fallback
+        return replace(index, task_description=index.task_description or fallback.task_description)
 
-    # ---------------------------------------------------------------- internals
+    def _rank(self, match: Match) -> tuple[bool, bool, float]:
+        score = match.score + self.settings.standing_weight * match.standing
+        if match.status == "resolved":
+            score -= self.settings.resolved_penalty
+        return (
+            bool(match.reasons and match.reasons.exact_keys),
+            not bool(match.reasons and match.reasons.conflicting),
+            score,
+        )
 
-    def _load_all(self, user: str) -> List[Tuple[str, Container]]:
-        out = []
+    def _match_entries(
+        self, entries: Mapping[str, IndexEntry], query: Query | IndexInput,
+        note: Optional[str] = None,
+    ) -> list[Match]:
+        assert self.keys is not None
+        if isinstance(self.keys, SemanticKeys):
+            if isinstance(query, str):
+                query = IndexInput(task_description=query, exact_keys=_extract_identifiers(query))
+            assert isinstance(query, IndexInput)
+            reasons = {address: self.keys.match(query, entry.key) for address, entry in entries.items()}
+        elif isinstance(self.keys, HybridKeys):
+            assert not isinstance(query, IndexInput)
+            incoming = _extract_identifiers(query)
+            scores = self.keys.score_many(query, {addr: entry.key for addr, entry in entries.items()}, note)
+            reasons = {}
+            for address, entry in entries.items():
+                stored = self.keys.identifiers(entry.key)
+                conflicts = _identity_conflicts(incoming, stored)
+                exact = tuple(key for key in incoming if key in stored) if not conflicts else ()
+                reasons[address] = IndexMatch(scores[address], exact, conflicting=conflicts)
+        else:
+            assert not isinstance(query, IndexInput)
+            reasons = {addr: IndexMatch(self.keys.score(query, entry.key)) for addr, entry in entries.items()}
+        matches = []
+        for address, entry in entries.items():
+            indexed = self.keys.load(entry.key) if isinstance(self.keys, SemanticKeys) else None
+            matches.append(Match(
+                address, indexed.task_description if indexed else "", {}, reasons[address].score,
+                entry.standing, indexed, reasons[address], entry.kind, entry.status,
+            ))
+        return matches
+
+    def _load_container(self, user: str, address: str) -> Container:
+        if address == INDEX_ADDRESS:
+            raise KeyError(address)
+        return Container.loads(self.store.load(user, address))
+
+    def _load_all(self, user: str) -> Iterable[tuple[str, Container]]:
         for address in self.store.list(user):
+            if address == INDEX_ADDRESS:
+                continue
             try:
-                out.append((address, Container.loads(self.store.load(user, address))))
+                yield address, self._load_container(user, address)
             except (KeyError, ValueError) as exc:
                 log.warning("skipping unreadable container %s for user %s: %s", address, user, exc)
-        return out
 
-    def _call(self, prompt: str, parse: Callable[[str], Any]) -> Any:
+    def _load_index(self, user: str) -> dict[str, IndexEntry]:
+        with _INDEX_LOCK:
+            try:
+                raw = json.loads(self.store.load(user, INDEX_ADDRESS))
+                if raw["version"] == 1 and not raw.get("dirty"):
+                    return {address: IndexEntry(**entry) for address, entry in raw["entries"].items()}
+            except (KeyError, ValueError, TypeError, AttributeError):
+                pass
+            entries = {
+                address: IndexEntry.from_container(container)
+                for address, container in self._load_all(user)
+            }
+            self._save_index(user, entries)
+            return entries
+
+    def _save_index(self, user: str, entries: Mapping[str, IndexEntry]) -> None:
+        self.store.save(user, INDEX_ADDRESS, json.dumps({
+            "version": 1, "entries": {address: asdict(entry) for address, entry in entries.items()},
+        }))
+
+    def _update_index_entry(
+        self, user: str, address: str, container: Container, entries: dict[str, IndexEntry],
+    ) -> None:
+        entries[address] = IndexEntry.from_container(container)
+        self._save_index(user, entries)
+
+    def _save_container(
+        self, user: str, address: str, container: Container, new_exact_keys: tuple[str, ...] = (),
+    ) -> None:
+        with _INDEX_LOCK:
+            entries = self._load_index(user)
+            if new_exact_keys:
+                for other_address, entry in entries.items():
+                    other = SemanticKeys.load(entry.key)
+                    if other_address != address and other and set(new_exact_keys).intersection(other.exact_keys):
+                        raise ValueError("an exact key already belongs to another memory")
+            container.write_count += 1
+            serialized = container.dumps()
+            # Mark the manifest before the two-address write so a restart can
+            # rebuild it if the adapter fails after saving the container.
+            self.store.save(user, INDEX_ADDRESS, '{"version": 1, "dirty": true}')
+            self.store.save(user, address, serialized)
+            self._update_index_entry(user, address, container, entries)
+
+    @staticmethod
+    def _apply_write(container: Container, result: WriteResult) -> None:
+        container.fields = result.fields
+        container.summary = result.summary
+        container.kind = result.kind
+        container.status = result.status
+
+    def _write_container(self, prompt: str) -> WriteResult:
         last: Optional[Exception] = None
         for _ in range(self.settings.write_retries + 1):
             try:
-                return parse(self.llm(prompt))
+                return _parse_write(self.llm(prompt))
             except Exception as exc:  # model or parse failure
                 last = exc
         raise WriteModelError(str(last)) from last
-
-    def _write_fields(self, prompt: str) -> Fields:
-        return self._call(prompt, _parse_fields)
-
-    def _write_summary(self, fields: Fields) -> str:
-        return self._call(prompts.summary_prompt(fields, self.guidance), _parse_summary)
 
 
 _FENCE = re.compile(r"^\s*```(?:json)?\s*(.*?)\s*```\s*$", re.DOTALL)
 
 
 def _parse_object(text: str) -> Any:
-    m = _FENCE.match(text)
-    if m:
-        text = m.group(1)
+    fence = _FENCE.match(text)
+    if fence:
+        text = fence.group(1)
     else:
-        # Tolerate a stray sentence around the object.
         start, end = text.find("{"), text.rfind("}")
         if start != -1 and end > start:
-            text = text[start : end + 1]
+            text = text[start:end + 1]
     return json.loads(text)
 
 
-def _parse_fields(text: str) -> Fields:
-    return normalize_fields(_parse_object(text))
+def _parse_write(text: str) -> WriteResult:
+    value = _parse_object(text)
+    if not isinstance(value, dict):
+        raise ValueError("write response must be a JSON object")
+    kind, status = value.get("kind"), value.get("status")
+    if kind not in ("case", "workflow") or status not in ("active", "resolved"):
+        raise ValueError("invalid kind or status in write response")
+    summary = value.get("summary")
+    if not isinstance(summary, str) or not summary.strip():
+        raise ValueError("write response must contain a summary")
 
+    def description(name: str) -> str:
+        raw = value.get(name)
+        return raw.strip()[:500] if isinstance(raw, str) else ""
 
-def _parse_summary(text: str) -> str:
-    text = text.strip()
-    if not text:
-        raise ValueError("empty summary")
-    return text
+    return WriteResult(
+        kind, status, normalize_fields(value.get("fields")), summary.strip(),
+        description("task_description"), description("applicability_description"),
+    )
