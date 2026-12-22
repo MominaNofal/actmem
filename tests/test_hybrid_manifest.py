@@ -36,8 +36,6 @@ class Model:
             "status": "resolved" if payload.get("feedback") == "close it" else "active",
             "fields": {"saved": {"decision": "preserve the existing rows"}},
             "summary": "Retain the current rows",
-            "task_description": "Loan review",
-            "applicability_description": "Review working capital",
         })
 
 
@@ -65,7 +63,7 @@ class HybridAndManifestTests(unittest.TestCase):
         restarted = Memory(store, Model(), keys=HybridKeys(cold_embed), settings=Settings(matches_returned=1))
         self.assertEqual(restarted.recall("user", "loan:B")[0].address, "B")
         self.assertEqual(store.loads, [INDEX_ADDRESS, "B"])
-        self.assertEqual(store.lists, 1)
+        self.assertEqual(store.lists, 2)
         self.assertEqual(cold_embed.calls, [["loan:B"]])
 
     def test_container_round_trips_without_a_version_field(self):
@@ -76,21 +74,21 @@ class HybridAndManifestTests(unittest.TestCase):
         with self.assertRaises(ContainerFormatError):
             Container.loads('{"version": 1, "key": "", "fields": {}}')
 
-    def test_record_uses_post_write_vector_and_separates_ids(self):
+    def test_record_uses_post_write_vector_and_groups_distinct_ids(self):
         embed = Embed()
         store = CountingStore()
         llm = Model()
         memory = Memory(store, llm, keys=HybridKeys(embed))
         first = memory.record("user", {"loan_id": "A", "memo": "working capital"})
         second = memory.record("user", {"loan_id": "B", "memo": "working capital"})
-        self.assertNotEqual(first.address, second.address)
+        self.assertEqual(first.address, second.address)
         self.assertEqual(llm.calls, 2)
         self.assertIn("Retain the current rows", embed.calls[-1][0])
-        self.assertIn("preserve the existing rows", embed.calls[-1][0])
+        self.assertEqual(embed.calls[-1], ["Retain the current rows\nsaved"])
         stored = Container.loads(store.load("user", second.address))
         serialized_key = json.loads(stored.key)
         self.assertAlmostEqual(math.hypot(*serialized_key["vec"]), 1.0)
-        self.assertEqual(serialized_key["ids"], ["loan:B"])
+        self.assertEqual(serialized_key["ids"], ["loan:A", "loan:B"])
         store.loads.clear()
         embed.calls.clear()
         result = memory.record("user", {"loan_id": "A", "memo": "updated"}, note="loan note")
@@ -99,14 +97,14 @@ class HybridAndManifestTests(unittest.TestCase):
         self.assertEqual(len(embed.calls), 2)
         self.assertTrue(embed.calls[0][0].startswith("loan note\n"))
 
-    def test_semantic_vectors_and_ids_survive_restart(self):
+    def test_default_hybrid_vectors_and_ids_survive_restart(self):
         store = CountingStore()
         embed = Embed()
         llm = Model()
         memory = Memory(store, llm, embed=embed)
         result = memory.record("user", {"taskId": 17, "title": "Review working capital"})
         self.assertEqual(llm.calls, 1)
-        self.assertEqual(json.loads(Container.loads(store.load("user", result.address)).key)["exact_keys"], ["task:17"])
+        self.assertEqual(json.loads(Container.loads(store.load("user", result.address)).key)["ids"], ["task:17"])
         self.assertEqual(memory.record("user", {"task_id": 17}).address, result.address)
         cold_embed = Embed()
         restarted = Memory(store, Model(), embed=cold_embed)
@@ -119,8 +117,10 @@ class HybridAndManifestTests(unittest.TestCase):
         llm = Model()
         memory = Memory(store, llm, keys=HybridKeys(Embed()), settings=Settings(recall_min_score=0.1))
         first = memory.record("user", {"loan_id": "A", "kind": "workflow"})
-        second = memory.record("user", {"loan_id": "B"})
+        second = memory.record("user", {"loan_id": "B"}, create=True)
+        original_key = Container.loads(store.load("user", first.address)).key
         memory.feedback("user", first.address, "append", content="close it")
+        self.assertEqual(Container.loads(store.load("user", first.address)).key, original_key)
         memory.feedback("user", first.address, "+1")
         self.assertEqual(llm.calls, 3)
         stored = Container.loads(store.load("user", first.address))
@@ -128,7 +128,48 @@ class HybridAndManifestTests(unittest.TestCase):
         entry = json.loads(store.load("user", INDEX_ADDRESS))["entries"][first.address]
         self.assertEqual((entry["standing"], entry["status"], entry["kind"]), (1.0, "resolved", "workflow"))
         self.assertEqual(memory.recall("user", "working capital")[0].address, second.address)
-        self.assertEqual([match.address for match in memory.recall("user", "loan:A")], [first.address])
+        ranked = memory.recall("user", "loan:A")
+        self.assertEqual([match.address for match in ranked], [second.address, first.address])
+        self.assertGreater(ranked[1].score, ranked[0].score)
+        embed = Embed()
+        memory.keys = HybridKeys(embed)
+        memory.feedback("user", first.address, "append", refresh_key=True)
+        self.assertEqual(len(embed.calls), 1)
+
+    def test_reconciles_an_orphan_with_a_clean_manifest(self):
+        store = CountingStore()
+        memory = Memory(store, Model(), embed=Embed(), settings=Settings(matches_returned=1))
+        kept = memory.record("user", {"task_id": "kept"})
+        orphan = Container(key=memory.keys.key({"task_id": "orphan"}), summary="Orphan")
+        store.save("user", "orphan", orphan.dumps())
+        store.loads.clear()
+        self.assertEqual(memory.recall("user", "task:orphan")[0].address, "orphan")
+        self.assertEqual(store.loads, [INDEX_ADDRESS, "orphan", "orphan"])
+        self.assertNotIn(kept.address, store.loads)
+        self.assertIn("orphan", json.loads(store.load("user", INDEX_ADDRESS))["entries"])
+
+    def test_an_exact_identifier_cannot_route_an_unrelated_record(self):
+        def embed(texts):
+            return [[0.0, 1.0] if "bank fee" in text else [1.0, 0.0] for text in texts]
+
+        memory = Memory(InMemoryStore(), Model(), embed=embed)
+        loan = memory.record("user", {"loan_id": "A", "memo": "loan setup"})
+        fee = memory.record("user", {"loan_id": "A", "memo": "bank fee"})
+        self.assertEqual(fee.disposition, "opened")
+        self.assertNotEqual(loan.address, fee.address)
+
+    def test_identifier_boost_and_bounded_standing(self):
+        store = InMemoryStore()
+        memory = Memory(store, Model(), embed=Embed())
+        loan = memory.record("user", {"loan_id": "A"})
+        record = Container.loads(store.load("user", loan.address))
+        self.assertAlmostEqual(memory.keys.score("loan:A", record.key), 1.15)
+        self.assertAlmostEqual(memory.keys.score("loan:B", record.key), 1.0)
+        after = memory.recall("user", "loan:A")[0]
+        after.standing = 1000000
+        self.assertAlmostEqual(memory._rank(after), after.score + 0.15)
+        after.standing = -1000000
+        self.assertAlmostEqual(memory._rank(after), after.score - 0.15)
 
     def test_failed_manifest_commit_is_recovered(self):
         class FailingStore(CountingStore):
@@ -141,12 +182,12 @@ class HybridAndManifestTests(unittest.TestCase):
                 super().save(user, address, value)
 
         store = FailingStore()
-        memory = Memory(store, Model())
+        memory = Memory(store, Model(), embed=Embed())
         memory.recall("user", "initialize")
         store.fail_next_commit = True
         with self.assertRaises(OSError):
             memory.record("user", {"task_id": "A"})
-        restarted = Memory(store, Model())
+        restarted = Memory(store, Model(), embed=Embed())
         matches = restarted.recall("user", "task:A")
         self.assertEqual(len(matches), 1)
         self.assertEqual(matches[0].index.exact_keys, ("task:A",))
@@ -154,7 +195,7 @@ class HybridAndManifestTests(unittest.TestCase):
 
     def test_invalid_write_is_retried_without_changing_memory(self):
         store = CountingStore()
-        memory = Memory(store, Model())
+        memory = Memory(store, Model(), embed=Embed())
         result = memory.record("user", {"task_id": "A"})
         original = store.load("user", result.address)
         calls = []

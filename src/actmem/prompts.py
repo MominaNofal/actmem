@@ -117,10 +117,6 @@ Return one JSON object with kind, status, fields, and summary.
 - summary is a short digest supported by the updated fields.
 - A saved plan is distinct from completed work. A choice in one case is
   distinct from standing policy.
-If the input requests search descriptions, also return task_description and
-applicability_description as short strings. Describe the concrete work and its
-current stage in the former and where its choices may be relevant in the latter.
-Use an empty string if a description is unsupported.
 Return only the JSON object.
 """
 
@@ -128,10 +124,9 @@ Return only the JSON object.
 def write_prompt_for_record(
     record: Mapping[str, Any], note: Optional[str], current_fields: Fields,
     current_kind: str, current_status: str, guidance: Optional[str],
-    *, describe_index: bool = False,
 ) -> str:
     return _write_prompt(
-        {"record": record, "record_kind": note, "describe_index": describe_index},
+        {"record": record, "record_kind": note},
         current_fields, current_kind, current_status, guidance,
     )
 
@@ -141,7 +136,7 @@ def write_prompt_for_append(
     current_status: str, guidance: Optional[str],
 ) -> str:
     return _write_prompt(
-        {"feedback": content, "describe_index": False},
+        {"feedback": content},
         current_fields, current_kind, current_status, guidance,
     )
 

@@ -1,8 +1,8 @@
 """actmem: a memory layer for action-taking agents."""
 
 from .container import Container, ContainerFormatError
-from .index import IndexInput, IndexMatch, SemanticKeys
-from .keys import HybridKeys, KeyBoundary, PlaceholderKeys
+from .index import IndexInput, IndexMatch
+from .keys import HybridKeys, KeyBoundary
 from .memory import Match, Memory, RecordResult, Settings, WriteModelError
 from .prompts import FIELDS_INSTRUCTIONS, SUMMARY_INSTRUCTIONS, WRITE_INSTRUCTIONS
 from .store import InMemoryStore, JSONFileStore, Store
@@ -14,7 +14,6 @@ __all__ = [
     "RecordResult",
     "IndexInput",
     "IndexMatch",
-    "SemanticKeys",
     "WriteModelError",
     "Store",
     "InMemoryStore",
@@ -23,7 +22,6 @@ __all__ = [
     "ContainerFormatError",
     "HybridKeys",
     "KeyBoundary",
-    "PlaceholderKeys",
     "FIELDS_INSTRUCTIONS",
     "SUMMARY_INSTRUCTIONS",
     "WRITE_INSTRUCTIONS",

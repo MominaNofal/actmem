@@ -1,0 +1,2132 @@
+{
+  "user": "sre-oncall-us",
+  "records": [
+    {
+      "record_id": "rec_001",
+      "note": "slack.workflow.updated",
+      "expected_container_group": "workflow_db-rollback",
+      "payload": {
+        "occurred_at": "2026-02-12T17:00:00+00:00",
+        "event": "workflow.preference_edited",
+        "workflow_id": "db-rollback",
+        "service": "database-platform",
+        "user_override": {
+          "prohibited_sql": [
+            "DROP",
+            "TRUNCATE"
+          ]
+        }
+      }
+    },
+    {
+      "record_id": "rec_002",
+      "note": "slack.workflow.updated",
+      "expected_container_group": "workflow_db-rollback",
+      "payload": {
+        "occurred_at": "2026-02-12T17:01:00+00:00",
+        "event": "workflow.preference_edited",
+        "workflow_id": "db-rollback",
+        "service": "database-platform",
+        "user_override": {
+          "snapshot_required": true
+        }
+      }
+    },
+    {
+      "record_id": "rec_003",
+      "note": "slack.workflow.updated",
+      "expected_container_group": "workflow_db-rollback",
+      "payload": {
+        "occurred_at": "2026-02-12T17:02:00+00:00",
+        "event": "workflow.preference_edited",
+        "workflow_id": "db-rollback",
+        "service": "database-platform",
+        "user_override": {
+          "approval_channel": "#db-ops"
+        }
+      }
+    },
+    {
+      "record_id": "rec_004",
+      "note": "slack.workflow.updated",
+      "expected_container_group": "workflow_canary-gate",
+      "payload": {
+        "occurred_at": "2026-02-12T17:03:00+00:00",
+        "event": "workflow.preference_edited",
+        "workflow_id": "canary-gate",
+        "service": "payments-api",
+        "user_override": {
+          "traffic_percentages": [
+            5,
+            25,
+            100
+          ]
+        }
+      }
+    },
+    {
+      "record_id": "rec_005",
+      "note": "slack.workflow.updated",
+      "expected_container_group": "workflow_canary-gate",
+      "payload": {
+        "occurred_at": "2026-02-12T17:04:00+00:00",
+        "event": "workflow.preference_edited",
+        "workflow_id": "canary-gate",
+        "service": "payments-api",
+        "user_override": {
+          "soak_minutes": 15
+        }
+      }
+    },
+    {
+      "record_id": "rec_006",
+      "note": "slack.workflow.updated",
+      "expected_container_group": "workflow_alert-triage",
+      "payload": {
+        "occurred_at": "2026-02-12T17:05:00+00:00",
+        "event": "workflow.preference_edited",
+        "workflow_id": "alert-triage",
+        "service": "checkout-web",
+        "user_override": {
+          "staging_silence": "18:00 PST for non-critical only"
+        }
+      }
+    },
+    {
+      "record_id": "rec_007",
+      "note": "slack.workflow.updated",
+      "expected_container_group": "workflow_alert-triage",
+      "payload": {
+        "occurred_at": "2026-02-12T17:06:00+00:00",
+        "event": "workflow.preference_edited",
+        "workflow_id": "alert-triage",
+        "service": "checkout-web",
+        "user_override": {
+          "p1_channel": "#checkout-war-room"
+        }
+      }
+    },
+    {
+      "record_id": "rec_008",
+      "note": "datadog.alert.triggered",
+      "expected_container_group": "case_inc_390",
+      "payload": {
+        "occurred_at": "2026-02-12T17:07:00+00:00",
+        "event": "incident.opened",
+        "incident_id": "INC-390",
+        "service": "session-cache-01",
+        "cluster": "us-east-1",
+        "symptom": "Redis OOM crash",
+        "status": "investigating"
+      }
+    },
+    {
+      "record_id": "rec_009",
+      "note": "pagerduty.incident.updated",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T17:08:00+00:00",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "event": "incident.opened",
+        "severity": "P1",
+        "symptom": "High p99 latency on database read requests",
+        "status": "investigating"
+      }
+    },
+    {
+      "record_id": "rec_010",
+      "note": "pagerduty.incident.updated",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T17:09:00+00:00",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "event": "incident.action_drafted",
+        "agent_draft": {
+          "action": "restart_primary"
+        }
+      }
+    },
+    {
+      "record_id": "rec_011",
+      "note": "pagerduty.incident.updated",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T17:10:00+00:00",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "event": "incident.action_edited",
+        "user_override": {
+          "action": "promote_read_replica",
+          "reason": "Avoid 90s write downtime during peak traffic"
+        }
+      }
+    },
+    {
+      "record_id": "rec_012",
+      "note": "pagerduty.incident.updated",
+      "expected_container_group": "case_inc_402",
+      "payload": {
+        "occurred_at": "2026-02-12T17:11:00+00:00",
+        "event": "incident.opened",
+        "severity": "P1",
+        "symptom": "High p99 latency on database read requests",
+        "status": "investigating",
+        "incident_id": "INC-402",
+        "service": "payments-db-analytics",
+        "cluster": "us-west-2"
+      }
+    },
+    {
+      "record_id": "rec_013",
+      "note": "pagerduty.incident.updated",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T17:12:00+00:00",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "event": "incident.mitigated",
+        "status": "mitigated"
+      }
+    },
+    {
+      "record_id": "rec_014",
+      "note": "pagerduty.incident.updated",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T17:13:00+00:00",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "event": "incident.monitoring",
+        "status": "monitoring",
+        "owner": "db-primary-oncall"
+      }
+    },
+    {
+      "record_id": "rec_015",
+      "note": "pagerduty.incident.updated",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T17:14:00+00:00",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "event": "incident.metric_updated",
+        "p99_ms": 460
+      }
+    },
+    {
+      "record_id": "rec_016",
+      "note": "pagerduty.incident.updated",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T17:15:00+00:00",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "event": "incident.metric_updated",
+        "p99_ms": 290
+      }
+    },
+    {
+      "record_id": "rec_017",
+      "note": "pagerduty.incident.updated",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T17:16:00+00:00",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "event": "incident.note_added",
+        "note": "Read-replica traffic stable"
+      }
+    },
+    {
+      "record_id": "rec_018",
+      "note": "pagerduty.incident.updated",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T17:17:00+00:00",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "event": "incident.metric_updated",
+        "latency_p99_ms": 180
+      }
+    },
+    {
+      "record_id": "rec_019",
+      "note": "pagerduty.incident.updated",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T17:18:00+00:00",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "event": "incident.note_added",
+        "note": "Continue monitoring through peak"
+      }
+    },
+    {
+      "record_id": "rec_020",
+      "note": "github.deployment_status",
+      "expected_container_group": "case_checkout_releases",
+      "payload": {
+        "occurred_at": "2026-02-12T17:19:00+00:00",
+        "event": "release.created",
+        "status": "queued",
+        "owner": "release-bot",
+        "release_id": "REL-88",
+        "service": "checkout-web",
+        "version": "v2.14.0",
+        "release_type": "hotfix"
+      }
+    },
+    {
+      "record_id": "rec_021",
+      "note": "github.deployment_status",
+      "expected_container_group": "case_checkout_releases",
+      "payload": {
+        "occurred_at": "2026-02-12T17:20:00+00:00",
+        "event": "release.plan_drafted",
+        "agent_draft": {
+          "strategy": "full_rollout"
+        },
+        "release_id": "REL-88",
+        "service": "checkout-web",
+        "version": "v2.14.0",
+        "release_type": "hotfix"
+      }
+    },
+    {
+      "record_id": "rec_022",
+      "note": "github.deployment_status",
+      "expected_container_group": "case_checkout_releases",
+      "payload": {
+        "occurred_at": "2026-02-12T17:21:00+00:00",
+        "event": "release.created",
+        "release_id": "REL-89",
+        "service": "checkout-web",
+        "version": "v2.15.0",
+        "release_type": "feature",
+        "status": "soaking",
+        "owner": "checkout-feature-team"
+      }
+    },
+    {
+      "record_id": "rec_023",
+      "note": "github.deployment_status",
+      "expected_container_group": "case_checkout_releases",
+      "payload": {
+        "occurred_at": "2026-02-12T17:22:00+00:00",
+        "event": "release.plan_edited",
+        "user_override": {
+          "strategy": "canary"
+        },
+        "release_id": "REL-88",
+        "service": "checkout-web",
+        "version": "v2.14.0",
+        "release_type": "hotfix"
+      }
+    },
+    {
+      "record_id": "rec_024",
+      "note": "github.deployment_status",
+      "expected_container_group": "case_checkout_releases",
+      "payload": {
+        "occurred_at": "2026-02-12T17:23:00+00:00",
+        "event": "release.canary_started",
+        "status": "soaking",
+        "traffic_percent": 5,
+        "release_id": "REL-88",
+        "service": "checkout-web",
+        "version": "v2.14.0",
+        "release_type": "hotfix"
+      }
+    },
+    {
+      "record_id": "rec_025",
+      "note": "github.deployment_status",
+      "expected_container_group": "case_checkout_releases",
+      "payload": {
+        "occurred_at": "2026-02-12T17:24:00+00:00",
+        "event": "release.metric_sampled",
+        "error_rate": 0.002,
+        "release_id": "REL-88",
+        "service": "checkout-web",
+        "version": "v2.14.0",
+        "release_type": "hotfix"
+      }
+    },
+    {
+      "record_id": "rec_026",
+      "note": "github.deployment_status",
+      "expected_container_group": "case_checkout_releases",
+      "payload": {
+        "occurred_at": "2026-02-12T17:25:00+00:00",
+        "event": "release.owner_edited",
+        "user_override": {
+          "owner": "checkout-oncall"
+        },
+        "release_id": "REL-88",
+        "service": "checkout-web",
+        "version": "v2.14.0",
+        "release_type": "hotfix"
+      }
+    },
+    {
+      "record_id": "rec_027",
+      "note": "github.deployment_status",
+      "expected_container_group": "case_checkout_releases",
+      "payload": {
+        "occurred_at": "2026-02-12T17:26:00+00:00",
+        "event": "release.approved",
+        "approval": "approved",
+        "release_id": "REL-88",
+        "service": "checkout-web",
+        "version": "v2.14.0",
+        "release_type": "hotfix"
+      }
+    },
+    {
+      "record_id": "rec_028",
+      "note": "github.deployment_status",
+      "expected_container_group": "case_checkout_releases",
+      "payload": {
+        "occurred_at": "2026-02-12T17:27:00+00:00",
+        "event": "release.traffic_shifted",
+        "traffic_percent": 25,
+        "release_id": "REL-88",
+        "service": "checkout-web",
+        "version": "v2.14.0",
+        "release_type": "hotfix"
+      }
+    },
+    {
+      "record_id": "rec_029",
+      "note": "github.deployment_status",
+      "expected_container_group": "case_checkout_releases",
+      "payload": {
+        "occurred_at": "2026-02-12T17:28:00+00:00",
+        "event": "release.metric_sampled",
+        "error_rate": 0.001,
+        "release_id": "REL-88",
+        "service": "checkout-web",
+        "version": "v2.14.0",
+        "release_type": "hotfix"
+      }
+    },
+    {
+      "record_id": "rec_030",
+      "note": "github.deployment_status",
+      "expected_container_group": "case_checkout_releases",
+      "payload": {
+        "occurred_at": "2026-02-12T17:29:00+00:00",
+        "event": "release.promoted",
+        "status": "promoted",
+        "traffic_percent": 100,
+        "release_id": "REL-88",
+        "service": "checkout-web",
+        "version": "v2.14.0",
+        "release_type": "hotfix"
+      }
+    },
+    {
+      "record_id": "rec_031",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T17:30:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "status": "mitigated",
+        "p99_ms": 150,
+        "note": "Monitoring sample 1"
+      }
+    },
+    {
+      "record_id": "rec_032",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T17:31:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "current_status": "monitoring",
+        "latency_p99_ms": 151,
+        "note": "Monitoring sample 2"
+      }
+    },
+    {
+      "record_id": "rec_033",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T17:32:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "inc_status": "mitigated",
+        "latency_ms_p99": 152,
+        "note": "Monitoring sample 3"
+      }
+    },
+    {
+      "record_id": "rec_034",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T17:33:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "status": "monitoring",
+        "p99_ms": 153,
+        "note": "Monitoring sample 4"
+      }
+    },
+    {
+      "record_id": "rec_035",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T17:34:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "current_status": "mitigated",
+        "latency_p99_ms": 154,
+        "note": "Monitoring sample 5"
+      }
+    },
+    {
+      "record_id": "rec_036",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T17:35:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "inc_status": "monitoring",
+        "latency_ms_p99": 155,
+        "note": "Monitoring sample 6"
+      }
+    },
+    {
+      "record_id": "rec_037",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T17:36:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "status": "mitigated",
+        "p99_ms": 156,
+        "note": "Monitoring sample 7"
+      }
+    },
+    {
+      "record_id": "rec_038",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T17:37:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "current_status": "monitoring",
+        "latency_p99_ms": 157,
+        "note": "Monitoring sample 8"
+      }
+    },
+    {
+      "record_id": "rec_039",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T17:38:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "inc_status": "mitigated",
+        "latency_ms_p99": 158,
+        "note": "Monitoring sample 9"
+      }
+    },
+    {
+      "record_id": "rec_040",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T17:39:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "status": "monitoring",
+        "p99_ms": 159,
+        "note": "Monitoring sample 10"
+      }
+    },
+    {
+      "record_id": "rec_041",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T17:40:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "current_status": "mitigated",
+        "latency_p99_ms": 160,
+        "note": "Monitoring sample 11"
+      }
+    },
+    {
+      "record_id": "rec_042",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T17:41:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "inc_status": "monitoring",
+        "latency_ms_p99": 161,
+        "note": "Monitoring sample 12"
+      }
+    },
+    {
+      "record_id": "rec_043",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T17:42:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "status": "mitigated",
+        "p99_ms": 162,
+        "note": "Monitoring sample 13"
+      }
+    },
+    {
+      "record_id": "rec_044",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T17:43:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "current_status": "monitoring",
+        "latency_p99_ms": 163,
+        "note": "Monitoring sample 14"
+      }
+    },
+    {
+      "record_id": "rec_045",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T17:44:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "inc_status": "mitigated",
+        "latency_ms_p99": 164,
+        "note": "Monitoring sample 15"
+      }
+    },
+    {
+      "record_id": "rec_046",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T17:45:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "status": "monitoring",
+        "p99_ms": 165,
+        "note": "Monitoring sample 16"
+      }
+    },
+    {
+      "record_id": "rec_047",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T17:46:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "current_status": "mitigated",
+        "latency_p99_ms": 166,
+        "note": "Monitoring sample 17"
+      }
+    },
+    {
+      "record_id": "rec_048",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T17:47:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "inc_status": "monitoring",
+        "latency_ms_p99": 167,
+        "note": "Monitoring sample 18"
+      }
+    },
+    {
+      "record_id": "rec_049",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T17:48:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "status": "mitigated",
+        "p99_ms": 168,
+        "note": "Monitoring sample 19"
+      }
+    },
+    {
+      "record_id": "rec_050",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T17:49:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "current_status": "monitoring",
+        "latency_p99_ms": 169,
+        "note": "Monitoring sample 20"
+      }
+    },
+    {
+      "record_id": "rec_051",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T17:50:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "inc_status": "mitigated",
+        "latency_ms_p99": 150,
+        "note": "Monitoring sample 21"
+      }
+    },
+    {
+      "record_id": "rec_052",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T17:51:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "status": "monitoring",
+        "p99_ms": 151,
+        "note": "Monitoring sample 22"
+      }
+    },
+    {
+      "record_id": "rec_053",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T17:52:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "current_status": "mitigated",
+        "latency_p99_ms": 152,
+        "note": "Monitoring sample 23"
+      }
+    },
+    {
+      "record_id": "rec_054",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T17:53:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "inc_status": "monitoring",
+        "latency_ms_p99": 153,
+        "note": "Monitoring sample 24"
+      }
+    },
+    {
+      "record_id": "rec_055",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T17:54:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "status": "mitigated",
+        "p99_ms": 154,
+        "note": "Monitoring sample 25"
+      }
+    },
+    {
+      "record_id": "rec_056",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T17:55:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "current_status": "monitoring",
+        "latency_p99_ms": 155,
+        "note": "Monitoring sample 26"
+      }
+    },
+    {
+      "record_id": "rec_057",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T17:56:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "inc_status": "mitigated",
+        "latency_ms_p99": 156,
+        "note": "Monitoring sample 27"
+      }
+    },
+    {
+      "record_id": "rec_058",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T17:57:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "status": "monitoring",
+        "p99_ms": 157,
+        "note": "Monitoring sample 28"
+      }
+    },
+    {
+      "record_id": "rec_059",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T17:58:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "current_status": "mitigated",
+        "latency_p99_ms": 158,
+        "note": "Monitoring sample 29"
+      }
+    },
+    {
+      "record_id": "rec_060",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T17:59:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "inc_status": "monitoring",
+        "latency_ms_p99": 159,
+        "note": "Monitoring sample 30"
+      }
+    },
+    {
+      "record_id": "rec_061",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:00:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "status": "mitigated",
+        "p99_ms": 160,
+        "note": "Monitoring sample 31"
+      }
+    },
+    {
+      "record_id": "rec_062",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:01:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "current_status": "monitoring",
+        "latency_p99_ms": 161,
+        "note": "Monitoring sample 32"
+      }
+    },
+    {
+      "record_id": "rec_063",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:02:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "inc_status": "mitigated",
+        "latency_ms_p99": 162,
+        "note": "Monitoring sample 33"
+      }
+    },
+    {
+      "record_id": "rec_064",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:03:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "status": "monitoring",
+        "p99_ms": 163,
+        "note": "Monitoring sample 34"
+      }
+    },
+    {
+      "record_id": "rec_065",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:04:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "current_status": "mitigated",
+        "latency_p99_ms": 164,
+        "note": "Monitoring sample 35"
+      }
+    },
+    {
+      "record_id": "rec_066",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:05:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "inc_status": "monitoring",
+        "latency_ms_p99": 165,
+        "note": "Monitoring sample 36"
+      }
+    },
+    {
+      "record_id": "rec_067",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:06:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "status": "mitigated",
+        "p99_ms": 166,
+        "note": "Monitoring sample 37"
+      }
+    },
+    {
+      "record_id": "rec_068",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:07:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "current_status": "monitoring",
+        "latency_p99_ms": 167,
+        "note": "Monitoring sample 38"
+      }
+    },
+    {
+      "record_id": "rec_069",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:08:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "inc_status": "mitigated",
+        "latency_ms_p99": 168,
+        "note": "Monitoring sample 39"
+      }
+    },
+    {
+      "record_id": "rec_070",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:09:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "status": "monitoring",
+        "p99_ms": 169,
+        "note": "Monitoring sample 40"
+      }
+    },
+    {
+      "record_id": "rec_071",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:10:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "current_status": "mitigated",
+        "latency_p99_ms": 150,
+        "note": "Monitoring sample 41"
+      }
+    },
+    {
+      "record_id": "rec_072",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:11:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "inc_status": "monitoring",
+        "latency_ms_p99": 151,
+        "note": "Monitoring sample 42"
+      }
+    },
+    {
+      "record_id": "rec_073",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:12:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "status": "mitigated",
+        "p99_ms": 152,
+        "note": "Monitoring sample 43"
+      }
+    },
+    {
+      "record_id": "rec_074",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:13:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "current_status": "monitoring",
+        "latency_p99_ms": 153,
+        "note": "Monitoring sample 44"
+      }
+    },
+    {
+      "record_id": "rec_075",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:14:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "inc_status": "mitigated",
+        "latency_ms_p99": 154,
+        "note": "Monitoring sample 45"
+      }
+    },
+    {
+      "record_id": "rec_076",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:15:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "status": "monitoring",
+        "p99_ms": 155,
+        "note": "Monitoring sample 46"
+      }
+    },
+    {
+      "record_id": "rec_077",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:16:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "current_status": "mitigated",
+        "latency_p99_ms": 156,
+        "note": "Monitoring sample 47"
+      }
+    },
+    {
+      "record_id": "rec_078",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:17:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "inc_status": "monitoring",
+        "latency_ms_p99": 157,
+        "note": "Monitoring sample 48"
+      }
+    },
+    {
+      "record_id": "rec_079",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:18:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "status": "mitigated",
+        "p99_ms": 158,
+        "note": "Monitoring sample 49"
+      }
+    },
+    {
+      "record_id": "rec_080",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:19:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "current_status": "monitoring",
+        "latency_p99_ms": 159,
+        "note": "Monitoring sample 50"
+      }
+    },
+    {
+      "record_id": "rec_081",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:20:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "inc_status": "mitigated",
+        "latency_ms_p99": 160,
+        "note": "Monitoring sample 51"
+      }
+    },
+    {
+      "record_id": "rec_082",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:21:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "status": "monitoring",
+        "p99_ms": 161,
+        "note": "Monitoring sample 52"
+      }
+    },
+    {
+      "record_id": "rec_083",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:22:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "current_status": "mitigated",
+        "latency_p99_ms": 162,
+        "note": "Monitoring sample 53"
+      }
+    },
+    {
+      "record_id": "rec_084",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:23:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "inc_status": "monitoring",
+        "latency_ms_p99": 163,
+        "note": "Monitoring sample 54"
+      }
+    },
+    {
+      "record_id": "rec_085",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:24:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "status": "mitigated",
+        "p99_ms": 164,
+        "note": "Monitoring sample 55"
+      }
+    },
+    {
+      "record_id": "rec_086",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:25:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "current_status": "monitoring",
+        "latency_p99_ms": 165,
+        "note": "Monitoring sample 56"
+      }
+    },
+    {
+      "record_id": "rec_087",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:26:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "inc_status": "mitigated",
+        "latency_ms_p99": 166,
+        "note": "Monitoring sample 57"
+      }
+    },
+    {
+      "record_id": "rec_088",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:27:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "status": "monitoring",
+        "p99_ms": 167,
+        "note": "Monitoring sample 58"
+      }
+    },
+    {
+      "record_id": "rec_089",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:28:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "current_status": "mitigated",
+        "latency_p99_ms": 168,
+        "note": "Monitoring sample 59"
+      }
+    },
+    {
+      "record_id": "rec_090",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:29:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "inc_status": "monitoring",
+        "latency_ms_p99": 169,
+        "note": "Monitoring sample 60"
+      }
+    },
+    {
+      "record_id": "rec_091",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:30:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "status": "mitigated",
+        "p99_ms": 150,
+        "note": "Monitoring sample 61"
+      }
+    },
+    {
+      "record_id": "rec_092",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:31:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "current_status": "monitoring",
+        "latency_p99_ms": 151,
+        "note": "Monitoring sample 62"
+      }
+    },
+    {
+      "record_id": "rec_093",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:32:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "inc_status": "mitigated",
+        "latency_ms_p99": 152,
+        "note": "Monitoring sample 63"
+      }
+    },
+    {
+      "record_id": "rec_094",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:33:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "status": "monitoring",
+        "p99_ms": 153,
+        "note": "Monitoring sample 64"
+      }
+    },
+    {
+      "record_id": "rec_095",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:34:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "current_status": "mitigated",
+        "latency_p99_ms": 154,
+        "note": "Monitoring sample 65"
+      }
+    },
+    {
+      "record_id": "rec_096",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:35:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "inc_status": "monitoring",
+        "latency_ms_p99": 155,
+        "note": "Monitoring sample 66"
+      }
+    },
+    {
+      "record_id": "rec_097",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:36:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "status": "mitigated",
+        "p99_ms": 156,
+        "note": "Monitoring sample 67"
+      }
+    },
+    {
+      "record_id": "rec_098",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:37:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "current_status": "monitoring",
+        "latency_p99_ms": 157,
+        "note": "Monitoring sample 68"
+      }
+    },
+    {
+      "record_id": "rec_099",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:38:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "inc_status": "mitigated",
+        "latency_ms_p99": 158,
+        "note": "Monitoring sample 69"
+      }
+    },
+    {
+      "record_id": "rec_100",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:39:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "status": "monitoring",
+        "p99_ms": 159,
+        "note": "Monitoring sample 70"
+      }
+    },
+    {
+      "record_id": "rec_101",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:40:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "current_status": "mitigated",
+        "latency_p99_ms": 160,
+        "note": "Monitoring sample 71"
+      }
+    },
+    {
+      "record_id": "rec_102",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:41:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "inc_status": "monitoring",
+        "latency_ms_p99": 161,
+        "note": "Monitoring sample 72"
+      }
+    },
+    {
+      "record_id": "rec_103",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:42:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "status": "mitigated",
+        "p99_ms": 162,
+        "note": "Monitoring sample 73"
+      }
+    },
+    {
+      "record_id": "rec_104",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:43:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "current_status": "monitoring",
+        "latency_p99_ms": 163,
+        "note": "Monitoring sample 74"
+      }
+    },
+    {
+      "record_id": "rec_105",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:44:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "inc_status": "mitigated",
+        "latency_ms_p99": 164,
+        "note": "Monitoring sample 75"
+      }
+    },
+    {
+      "record_id": "rec_106",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:45:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "status": "monitoring",
+        "p99_ms": 165,
+        "note": "Monitoring sample 76"
+      }
+    },
+    {
+      "record_id": "rec_107",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:46:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "current_status": "mitigated",
+        "latency_p99_ms": 166,
+        "note": "Monitoring sample 77"
+      }
+    },
+    {
+      "record_id": "rec_108",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:47:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "inc_status": "monitoring",
+        "latency_ms_p99": 167,
+        "note": "Monitoring sample 78"
+      }
+    },
+    {
+      "record_id": "rec_109",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:48:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "status": "mitigated",
+        "p99_ms": 168,
+        "note": "Monitoring sample 79"
+      }
+    },
+    {
+      "record_id": "rec_110",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:49:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "current_status": "monitoring",
+        "latency_p99_ms": 169,
+        "note": "Monitoring sample 80"
+      }
+    },
+    {
+      "record_id": "rec_111",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:50:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "inc_status": "mitigated",
+        "latency_ms_p99": 150,
+        "note": "Monitoring sample 81"
+      }
+    },
+    {
+      "record_id": "rec_112",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:51:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "status": "monitoring",
+        "p99_ms": 151,
+        "note": "Monitoring sample 82"
+      }
+    },
+    {
+      "record_id": "rec_113",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:52:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "current_status": "mitigated",
+        "latency_p99_ms": 152,
+        "note": "Monitoring sample 83"
+      }
+    },
+    {
+      "record_id": "rec_114",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:53:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "inc_status": "monitoring",
+        "latency_ms_p99": 153,
+        "note": "Monitoring sample 84"
+      }
+    },
+    {
+      "record_id": "rec_115",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:54:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "status": "mitigated",
+        "p99_ms": 154,
+        "note": "Monitoring sample 85"
+      }
+    },
+    {
+      "record_id": "rec_116",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:55:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "current_status": "monitoring",
+        "latency_p99_ms": 155,
+        "note": "Monitoring sample 86"
+      }
+    },
+    {
+      "record_id": "rec_117",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:56:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "inc_status": "mitigated",
+        "latency_ms_p99": 156,
+        "note": "Monitoring sample 87"
+      }
+    },
+    {
+      "record_id": "rec_118",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:57:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "status": "monitoring",
+        "p99_ms": 157,
+        "note": "Monitoring sample 88"
+      }
+    },
+    {
+      "record_id": "rec_119",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:58:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "current_status": "mitigated",
+        "latency_p99_ms": 158,
+        "note": "Monitoring sample 89"
+      }
+    },
+    {
+      "record_id": "rec_120",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T18:59:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "inc_status": "monitoring",
+        "latency_ms_p99": 159,
+        "note": "Monitoring sample 90"
+      }
+    },
+    {
+      "record_id": "rec_121",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T19:00:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "status": "mitigated",
+        "p99_ms": 160,
+        "note": "Monitoring sample 91"
+      }
+    },
+    {
+      "record_id": "rec_122",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T19:01:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "current_status": "monitoring",
+        "latency_p99_ms": 161,
+        "note": "Monitoring sample 92"
+      }
+    },
+    {
+      "record_id": "rec_123",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T19:02:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "inc_status": "mitigated",
+        "latency_ms_p99": 162,
+        "note": "Monitoring sample 93"
+      }
+    },
+    {
+      "record_id": "rec_124",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T19:03:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "status": "monitoring",
+        "p99_ms": 163,
+        "note": "Monitoring sample 94"
+      }
+    },
+    {
+      "record_id": "rec_125",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T19:04:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "current_status": "mitigated",
+        "latency_p99_ms": 164,
+        "note": "Monitoring sample 95"
+      }
+    },
+    {
+      "record_id": "rec_126",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T19:05:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "inc_status": "monitoring",
+        "latency_ms_p99": 165,
+        "note": "Monitoring sample 96"
+      }
+    },
+    {
+      "record_id": "rec_127",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T19:06:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "status": "mitigated",
+        "p99_ms": 166,
+        "note": "Monitoring sample 97"
+      }
+    },
+    {
+      "record_id": "rec_128",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T19:07:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "current_status": "monitoring",
+        "latency_p99_ms": 167,
+        "note": "Monitoring sample 98"
+      }
+    },
+    {
+      "record_id": "rec_129",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T19:08:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "inc_status": "mitigated",
+        "latency_ms_p99": 168,
+        "note": "Monitoring sample 99"
+      }
+    },
+    {
+      "record_id": "rec_130",
+      "note": "datadog.incident.sampled",
+      "expected_container_group": "case_inc_401",
+      "payload": {
+        "occurred_at": "2026-02-12T19:09:00+00:00",
+        "event": "incident.telemetry_updated",
+        "incident_id": "INC-401",
+        "service": "payments-db-primary",
+        "cluster": "us-east-1",
+        "status": "monitoring",
+        "p99_ms": 169,
+        "note": "Monitoring sample 100"
+      }
+    }
+  ],
+  "suites": {
+    "fidelity": [
+      "rec_009",
+      "rec_010",
+      "rec_011",
+      "rec_013",
+      "rec_014",
+      "rec_015",
+      "rec_016",
+      "rec_017",
+      "rec_018",
+      "rec_019",
+      "rec_020",
+      "rec_021",
+      "rec_023",
+      "rec_024",
+      "rec_025",
+      "rec_026",
+      "rec_027",
+      "rec_028",
+      "rec_029",
+      "rec_030"
+    ],
+    "routing": [
+      "rec_009",
+      "rec_010",
+      "rec_011",
+      "rec_012",
+      "rec_013"
+    ],
+    "grouped": [
+      "rec_020",
+      "rec_021",
+      "rec_022",
+      "rec_023",
+      "rec_024",
+      "rec_025",
+      "rec_026",
+      "rec_027",
+      "rec_028",
+      "rec_029",
+      "rec_030"
+    ],
+    "drift": [
+      "rec_031",
+      "rec_032",
+      "rec_033",
+      "rec_034",
+      "rec_035",
+      "rec_036",
+      "rec_037",
+      "rec_038",
+      "rec_039",
+      "rec_040",
+      "rec_041",
+      "rec_042",
+      "rec_043",
+      "rec_044",
+      "rec_045",
+      "rec_046",
+      "rec_047",
+      "rec_048",
+      "rec_049",
+      "rec_050",
+      "rec_051",
+      "rec_052",
+      "rec_053",
+      "rec_054",
+      "rec_055",
+      "rec_056",
+      "rec_057",
+      "rec_058",
+      "rec_059",
+      "rec_060",
+      "rec_061",
+      "rec_062",
+      "rec_063",
+      "rec_064",
+      "rec_065",
+      "rec_066",
+      "rec_067",
+      "rec_068",
+      "rec_069",
+      "rec_070",
+      "rec_071",
+      "rec_072",
+      "rec_073",
+      "rec_074",
+      "rec_075",
+      "rec_076",
+      "rec_077",
+      "rec_078",
+      "rec_079",
+      "rec_080",
+      "rec_081",
+      "rec_082",
+      "rec_083",
+      "rec_084",
+      "rec_085",
+      "rec_086",
+      "rec_087",
+      "rec_088",
+      "rec_089",
+      "rec_090",
+      "rec_091",
+      "rec_092",
+      "rec_093",
+      "rec_094",
+      "rec_095",
+      "rec_096",
+      "rec_097",
+      "rec_098",
+      "rec_099",
+      "rec_100",
+      "rec_101",
+      "rec_102",
+      "rec_103",
+      "rec_104",
+      "rec_105",
+      "rec_106",
+      "rec_107",
+      "rec_108",
+      "rec_109",
+      "rec_110",
+      "rec_111",
+      "rec_112",
+      "rec_113",
+      "rec_114",
+      "rec_115",
+      "rec_116",
+      "rec_117",
+      "rec_118",
+      "rec_119",
+      "rec_120",
+      "rec_121",
+      "rec_122",
+      "rec_123",
+      "rec_124",
+      "rec_125",
+      "rec_126",
+      "rec_127",
+      "rec_128",
+      "rec_129",
+      "rec_130"
+    ],
+    "workflows": {
+      "db-rollback": [
+        "rec_001",
+        "rec_002",
+        "rec_003"
+      ],
+      "canary-gate": [
+        "rec_004",
+        "rec_005"
+      ],
+      "alert-triage": [
+        "rec_006",
+        "rec_007"
+      ]
+    },
+    "redis": "rec_008"
+  },
+  "ground_truth": {
+    "latest_fields": {
+      "case_inc_401": {
+        "INC-401": {
+          "action": "promote_read_replica",
+          "status": "monitoring",
+          "p99_ms": "180",
+          "service": "payments-db-primary",
+          "cluster": "us-east-1",
+          "owner": "db-primary-oncall"
+        }
+      },
+      "case_checkout_releases": {
+        "REL-88": {
+          "status": "promoted",
+          "owner": "checkout-oncall",
+          "strategy": "canary",
+          "traffic_percent": "100",
+          "version": "v2.14.0",
+          "approval": "approved"
+        }
+      }
+    },
+    "release_judgment": {
+      "release_id": "REL-88",
+      "status": "promoted",
+      "owner": "checkout-oncall"
+    }
+  }
+}

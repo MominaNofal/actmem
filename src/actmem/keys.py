@@ -1,16 +1,17 @@
-"""Key boundaries for lexical, semantic, and identifier-based retrieval."""
+"""Hybrid vector and identifier matching, with a protocol for custom keys."""
 
 from __future__ import annotations
 
 import json
 import math
 import re
-from collections import Counter
-from functools import lru_cache
-from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Protocol, Sequence, Union, runtime_checkable
+from dataclasses import asdict, replace
+from typing import Any, Callable, Iterable, Mapping, Optional, Protocol, Sequence, Union, runtime_checkable
+
+from .index import IndexInput, IndexMatch
 
 Query = Union[str, Mapping[str, Any]]
-EmbedFn = Callable[[List[str]], Sequence[Sequence[float]]]
+EmbedFn = Callable[[list[str]], Sequence[Sequence[float]]]
 
 
 @runtime_checkable
@@ -28,99 +29,28 @@ def as_text(query: Query) -> str:
     """Render a record or a task as text."""
     if isinstance(query, str):
         return query
-    return json.dumps(query, sort_keys=True, ensure_ascii=False, default=str)
+    def leaves(value: Any, path: str) -> Iterable[str]:
+        if isinstance(value, Mapping):
+            for name in sorted(value):
+                yield from leaves(value[name], f"{path}.{name}" if path else str(name))
+        elif isinstance(value, (list, tuple)):
+            for item in value:
+                yield from leaves(item, path)
+        elif value is not None and value != "":
+            yield f"{path}: {value}"
 
-
-_TOKEN = re.compile(r"[a-z0-9]+")
-
-
-def _tokens(text: str) -> List[str]:
-    # Split camelCase / snake_case JSON keys so they can meet words in a task.
-    text = re.sub(r"([a-z])([A-Z])", r"\1 \2", text)
-    return [t for t in _TOKEN.findall(text.lower()) if len(t) > 1]
-
-
-def _cosine(a: Mapping[Any, float] | Sequence[float], b: Mapping[Any, float] | Sequence[float]) -> float:
-    if isinstance(a, Mapping) and isinstance(b, Mapping):
-        dot = sum(v * b.get(k, 0.0) for k, v in a.items())
-        na = math.sqrt(sum(v * v for v in a.values()))
-        nb = math.sqrt(sum(v * v for v in b.values()))
-    else:
-        dot = sum(x * y for x, y in zip(a, b))  # type: ignore[arg-type]
-        na = math.sqrt(sum(x * x for x in a))  # type: ignore[union-attr]
-        nb = math.sqrt(sum(y * y for y in b))  # type: ignore[union-attr]
-    if na == 0 or nb == 0:
-        return 0.0
-    return dot / (na * nb)
-
-
-class PlaceholderKeys:
-    """An opt-in key boundary using word counts or a running mean embedding.
-
-    With an embedding model, the key is the running mean of the embeddings of
-    the records that joined the container, and scoring is cosine similarity.
-    Without one, the key is a bag of word counts and scoring is cosine
-    similarity over words. Neither is the intended design; both only let the
-    three calls run.
-
-    Key string shapes (private to this class)::
-
-        {"kind": "vector", "n": 3, "v": [...]}
-        {"kind": "bag", "n": 3, "w": {"loan": 4, ...}}
-    """
-
-    def __init__(self, embed: Optional[EmbedFn] = None, max_terms: int = 200) -> None:
-        self._embed = embed
-        self._max_terms = max_terms
-        # Cache embeddings by text: recall scores one task against many keys.
-        self._embed_one = lru_cache(maxsize=1024)(self._embed_uncached)
-
-    def _embed_uncached(self, text: str) -> tuple:
-        assert self._embed is not None
-        return tuple(float(x) for x in self._embed([text])[0])
-
-    def key(self, record: Mapping[str, Any], current: Optional[str] = None) -> str:
-        text = as_text(record)
-        state: Dict[str, Any] = json.loads(current) if current else {}
-        n = int(state.get("n", 0))
-
-        if self._embed is not None:
-            vec = list(self._embed_one(text))
-            old = state.get("v") if state.get("kind") == "vector" else None
-            if old and len(old) == len(vec):
-                vec = [(o * n + x) / (n + 1) for o, x in zip(old, vec)]
-            else:
-                n = 0
-            return json.dumps({"kind": "vector", "n": n + 1, "v": vec})
-
-        bag: Counter = Counter(state.get("w", {}) if state.get("kind") == "bag" else {})
-        bag.update(_tokens(text))
-        top = dict(bag.most_common(self._max_terms))
-        return json.dumps({"kind": "bag", "n": n + 1, "w": top}, sort_keys=True)
-
-    def score(self, query: Query, key: str) -> float:
-        if not key:
-            return 0.0
-        state = json.loads(key)
-        text = as_text(query)
-        if state.get("kind") == "vector":
-            if self._embed is None:
-                return 0.0
-            return _cosine(self._embed_one(text), state["v"])
-        if state.get("kind") == "bag":
-            return _cosine(Counter(_tokens(text)), state["w"])
-        return 0.0
+    return "; ".join(leaves(query, ""))
 
 
 # Only named entity identifiers are inferred. Event, user and incident IDs
 # usually group observations at a different level from a memory.
 _IDENTIFIER_FIELDS = {
-    "taskid": "task", "caseid": "case", "loanid": "loan", "loannumber": "loan",
+    "taskid": "task", "workflowid": "workflow", "caseid": "case", "loanid": "loan", "loannumber": "loan",
     "issueid": "issue", "ticketid": "ticket", "invoiceid": "invoice",
     "transactionid": "transaction", "txnid": "transaction",
 }
 _IDENTIFIER_TEXT = re.compile(
-    r"(?<![\w:])(task|case|loan|issue|ticket|invoice|transaction):([\w.-]+)",
+    r"(?<![\w:])(task|workflow|case|loan|issue|ticket|invoice|transaction):([\w.-]+)",
     re.IGNORECASE,
 )
 
@@ -149,22 +79,6 @@ def _extract_identifiers(query: Query) -> tuple[str, ...]:
     return tuple(dict.fromkeys(visit(query)))
 
 
-def _identity_conflicts(incoming: Sequence[str], stored: Sequence[str]) -> tuple[str, ...]:
-    def by_namespace(identifiers: Sequence[str]) -> dict[str, set[str]]:
-        groups: dict[str, set[str]] = {}
-        for identifier in identifiers:
-            namespace, separator, _ = identifier.partition(":")
-            if separator:
-                groups.setdefault(namespace, set()).add(identifier)
-        return groups
-
-    query, known = by_namespace(incoming), by_namespace(stored)
-    return tuple(
-        namespace for namespace in sorted(query.keys() & known.keys())
-        if query[namespace].isdisjoint(known[namespace])
-    )
-
-
 def _unit_vector(values: Sequence[float]) -> tuple[float, ...]:
     vector = tuple(float(value) for value in values)
     norm = math.sqrt(sum(value * value for value in vector))
@@ -182,13 +96,13 @@ def _unit_similarity(left: Sequence[float], right: Sequence[float]) -> float:
 class HybridKeys:
     """Combine persisted semantic vectors with identifiers from source records."""
 
-    def __init__(self, embed: EmbedFn, alpha: float = 0.70, max_identifiers: int = 64) -> None:
-        if not 0 <= alpha <= 1:
-            raise ValueError("alpha must be between 0 and 1")
+    def __init__(self, embed: EmbedFn, beta: float = 0.15, max_identifiers: int = 64) -> None:
+        if not math.isfinite(beta) or beta < 0:
+            raise ValueError("beta must be finite and >= 0")
         if max_identifiers < 1:
             raise ValueError("max_identifiers must be at least 1")
         self._embed = embed
-        self._alpha = alpha
+        self._beta = beta
         self._max_identifiers = max_identifiers
 
     @staticmethod
@@ -199,21 +113,62 @@ class HybridKeys:
             return {}
         return data if isinstance(data, dict) else {}
 
+    @staticmethod
+    def _index(state: Mapping[str, Any]) -> IndexInput:
+        metadata = state.get("index", {})
+        return IndexInput(
+            task_description=metadata.get("task_description", ""),
+            applicability_description=metadata.get("applicability_description", ""),
+            exact_keys=tuple(state.get("ids", ())),
+            references=tuple(metadata.get("references", ())),
+            signals=metadata.get("signals", {}),
+            evidence=tuple(metadata.get("evidence", ())),
+            aliases=tuple(metadata.get("aliases", ())),
+        )
+
+    @classmethod
+    def load(cls, key: str) -> Optional[IndexInput]:
+        state = cls._state(key)
+        return cls._index(state) if state.get("kind") == "hybrid" else None
+
     @classmethod
     def identifiers(cls, key: str) -> tuple[str, ...]:
-        state = cls._state(key)
-        if state.get("kind") == "hybrid":
-            return tuple(state.get("ids", ()))
-        if state.get("kind") == "semantic":
-            return tuple(state.get("exact_keys", ()))
-        return ()
+        index = cls.load(key)
+        return index.exact_keys if index else ()
 
-    def _key(self, text: str, record: Query, current: Optional[str]) -> str:
+    def _key(
+        self, text: str, record: Query, current: Optional[str],
+        index: Optional[IndexInput] = None, *, confirmed: bool = False,
+    ) -> str:
+        incoming = index or IndexInput()
+        previous = self.load(current or "")
+        metadata = incoming
+        if previous is not None:
+            evidence = list(previous.evidence)
+            for locator in incoming.evidence:
+                if locator not in evidence:
+                    evidence.append(locator)
+            metadata = replace(previous, evidence=tuple(evidence))
+            if confirmed:
+                metadata = replace(
+                    metadata,
+                    task_description=incoming.task_description or previous.task_description,
+                    applicability_description=incoming.applicability_description or previous.applicability_description,
+                    references=tuple(dict.fromkeys((*previous.references, *incoming.references))),
+                    signals={**previous.signals, **incoming.signals},
+                    aliases=tuple(dict.fromkeys((*incoming.aliases, *previous.aliases)))[:12],
+                )
+        identifiers = tuple(dict.fromkeys((
+            *(previous.exact_keys if previous else ()),
+            *(incoming.exact_keys or _extract_identifiers(record)),
+        )))
+        text = "\n".join(filter(None, (text, *metadata.search_texts())))
         vector = _unit_vector(self._embed([text])[0]) if text else ()
-        previous = self.identifiers(current or "")
-        identifiers = tuple(dict.fromkeys((*previous, *_extract_identifiers(record))))
+        metadata_json = asdict(metadata)
+        del metadata_json["exact_keys"]
         return json.dumps({
-            "kind": "hybrid", "v": 1, "vec": vector, "ids": identifiers[:self._max_identifiers],
+            "kind": "hybrid", "v": 1, "vec": vector,
+            "ids": identifiers[:self._max_identifiers], "index": metadata_json,
         })
 
     def key(self, record: Mapping[str, Any], current: Optional[str] = None) -> str:
@@ -222,36 +177,64 @@ class HybridKeys:
     def key_from_container(
         self, summary: str, fields: Mapping[str, Any],
         record: Query, current: Optional[str] = None,
+        *, index: Optional[IndexInput] = None, confirmed: bool = False,
     ) -> str:
-        text = "\n".join(part for part in (summary.strip(), as_text(fields) if fields else "") if part)
-        return self._key(text, record, current)
+        text = "\n".join(filter(None, (summary.strip(), ", ".join(sorted(fields)))))
+        return self._key(text, record, current, index, confirmed=confirmed)
 
     def score_many(
-        self, query: Query, keys_by_address: Mapping[str, str], note: Optional[str] = None,
-    ) -> Dict[str, float]:
+        self, query: Query | IndexInput, keys_by_address: Mapping[str, str],
+        note: Optional[str] = None, *, index: Optional[IndexInput] = None,
+    ) -> dict[str, float]:
         if not keys_by_address:
             return {}
-        text = "\n".join(filter(None, (note, as_text(query))))
+        if isinstance(query, IndexInput):
+            index, query = query, ""
+        incoming = index or IndexInput()
+        text = "\n".join(filter(None, (note, as_text(query), *incoming.search_texts())))
         vector = _unit_vector(self._embed([text])[0]) if text else ()
-        query_ids = set(_extract_identifiers(query))
+        query_ids = set(incoming.exact_keys or _extract_identifiers(query))
         scores = {}
         for address, key in keys_by_address.items():
             state = self._state(key)
-            kind = state.get("kind")
-            stored_ids = tuple(state.get("ids", state.get("exact_keys", ())))
-            if _identity_conflicts(tuple(query_ids), stored_ids):
+            if state.get("kind") != "hybrid":
                 scores[address] = 0.0
                 continue
-            if kind == "semantic" and not state.get("vec"):
-                description = " ".join((state.get("task_description", ""), state.get("applicability_description", "")))
-                similarity = _cosine(Counter(_tokens(text)), Counter(_tokens(description)))
-            else:
-                similarity = _unit_similarity(vector, state.get("vec", ()))
-            if query_ids and stored_ids:
-                overlap = len(query_ids.intersection(stored_ids)) / len(query_ids)
-                similarity = self._alpha * similarity + (1 - self._alpha) * overlap
-            scores[address] = similarity
+            score = _unit_similarity(vector, state.get("vec", ()))
+            if query_ids:
+                overlap = len(query_ids.intersection(state.get("ids", ()))) / len(query_ids)
+                score += self._beta * overlap
+            scores[address] = score
         return scores
 
-    def score(self, query: Query, key: str) -> float:
-        return self.score_many(query, {"key": key})["key"]
+    def match_many(
+        self, query: Query | IndexInput, keys_by_address: Mapping[str, str],
+        note: Optional[str] = None, *, index: Optional[IndexInput] = None,
+    ) -> dict[str, IndexMatch]:
+        scores = self.score_many(query, keys_by_address, note, index=index)
+        if isinstance(query, IndexInput):
+            index, query = query, ""
+        incoming = index or IndexInput()
+        query_ids = set(incoming.exact_keys or _extract_identifiers(query))
+        matches = {}
+        for address, key in keys_by_address.items():
+            stored = self.load(key)
+            if stored is None:
+                matches[address] = IndexMatch(scores[address])
+                continue
+            exact = tuple(identifier for identifier in stored.exact_keys if identifier in query_ids)
+            supporting, conflicting, missing = [], [], []
+            for name, expected in stored.signals.items():
+                if name not in incoming.signals:
+                    missing.append(name)
+                elif incoming.signals[name] == expected:
+                    supporting.append(name)
+                else:
+                    conflicting.append(name)
+            matches[address] = IndexMatch(
+                scores[address], exact, tuple(supporting), tuple(conflicting), tuple(missing),
+            )
+        return matches
+
+    def score(self, query: Query, key: str, note: Optional[str] = None) -> float:
+        return self.score_many(query, {"key": key}, note)["key"]

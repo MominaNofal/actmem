@@ -13,21 +13,22 @@ def stub_llm(prompt: str) -> str:
     update = json.loads(prompt.rsplit("\nINPUT\n", 1)[1])
     record = update.get("record", {})
     loan = record.get("loan_id")
+    fields = update["current"]["fields"]
+    if loan:
+        fields[f"loan {loan}"] = {"id": loan}
+    else:
+        fields["usage replay"] = {"write mode": "insert missing only", "status": "saved for review"}
     return json.dumps({
         "kind": "case",
         "status": "active",
-        "fields": {"loan": {"id": loan}} if loan else {
-            "usage replay": {"write mode": "insert missing only", "status": "saved for review"},
-        },
+        "fields": fields,
         "summary": f"Acme Bank working capital loan {loan}" if loan else
         "Usage replay saved for review. Insert missing rows only.",
-        "task_description": "February EU usage replay saved for Billing Ops review",
-        "applicability_description": "Fill missing metering rows after a partial ingestion gap",
     })
 
 
 def hybrid_demo() -> None:
-    # Both loans deliberately have identical vectors to demonstrate ID separation.
+    # Both loans deliberately have identical vectors to demonstrate grouping despite different IDs.
     def embed(texts):
         return [[1.0, 0.0] for _ in texts]
 
@@ -37,18 +38,20 @@ def hybrid_demo() -> None:
     # Seed a single container directly to simulate a store without a manifest.
     store.save("bookkeeping", "existing-loan", Container(
         key=keys.key(first_loan), summary="Acme Bank working capital loan L-100",
+        fields={"loan L-100": {"id": "L-100"}},
     ).dumps())
     memory = Memory(store=store, llm=stub_llm, keys=keys)
     second = memory.record("bookkeeping", {**first_loan, "loan_id": "L-200"})
-    assert second.disposition == "opened"
+    assert second.disposition == "attached" and second.address == "existing-loan"
     assert memory.recall("bookkeeping", "loan:L-100")[0].address == "existing-loan"
     assert memory.recall("bookkeeping", "loan:L-200")[0].address == second.address
-    assert len(json.loads(store.load("bookkeeping", "__index__"))["entries"]) == 2
-    print("Hybrid lookup: both loans remained distinct after building the manifest.")
+    assert len(json.loads(store.load("bookkeeping", "__index__"))["entries"]) == 1
+    assert set(memory.recall("bookkeeping", "loan:L-200")[0].fields) == {"loan L-100", "loan L-200"}
+    print("Hybrid lookup: both loans share one memory and keep separate field groups.")
 
 
 def main() -> None:
-    memory = Memory(store=InMemoryStore(), llm=stub_llm)
+    memory = Memory(store=InMemoryStore(), llm=stub_llm, embed=lambda texts: [[1.0] for _ in texts])
     saved_task = {
         "event": "task.saved",
         "event_id": "evt_7048",

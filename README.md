@@ -47,7 +47,7 @@ See [examples/quickstart.py](examples/quickstart.py) for a runnable version with
 - **Fields**: free-form `a = b` facts grouped per distinct thing. Only the agent reads them.
 - **Summary**: a short digest rewritten from the fields whenever they change.
 - **Standing**: a number moved by votes; it affects ranking.
-- **Write model**: the language model that returns the current fields, summary, kind, and status in one response. It also supplies new semantic descriptions when needed.
+- **Write model**: the language model that returns the current fields, summary, kind, and status in one response.
 
 ## Storage adapter
 
@@ -61,14 +61,15 @@ class MyStore:
 ```
 
 Each container is one JSON string. The library reserves `__index__` per user
-for a manifest of keys and ranking metadata. An existing store builds the
-manifest on first use. After that, recall ranks the manifest and loads the top
-memory bodies. Scoring still scans the manifest. The `JSONFileStore` example
-reads one file per user, so reducing adapter I/O requires an addressable store.
+for a manifest of keys and ranking metadata. Each manifest read reconciles
+against `list(user)` and loads any missing memory bodies. Recall then loads
+only the selected results. Reconciliation restores missing addresses and does
+not identify stale metadata for addresses already indexed. The manifest also
+rebuilds after an interrupted commit.
 
-The manifest rebuilds after an interrupted commit. The store interface has no
-cross-process transaction, and concurrent updates to the same memory retain
-last-write-wins semantics. `InMemoryStore` and `JSONFileStore` are included.
+Updates to the same memory use last-write-wins semantics. `InMemoryStore` and
+`JSONFileStore` are included. The file store reads one file per user, so smaller
+address-level reads require a store that can fetch addresses independently.
 
 ## Container format
 
@@ -102,60 +103,49 @@ class KeyBoundary(Protocol):
     def score(self, query, key: str) -> float: ...   # higher = closer
 ```
 
-`SemanticKeys` is the default. The integration supplies exact keys, references,
-canonical signal values, and evidence locators through `IndexInput`. The write
-model can generate task and applicability descriptions in its structured write.
-An integration can also supply the descriptions. Text retrieval uses word
-similarity and, when configured, a persisted description vector. Without an
-explicit `IndexInput`, recognized identifier fields such as `taskId` and
-`txnId` supply exact keys.
-
-`recall` accepts free text or an `IndexInput`. For structured recall, pass exact
-keys in `exact_keys` and shared references in `references`. Match reasons include
-supporting, missing, and conflicting signals. The integration resolves evidence
-locators in the source system.
-
-`record` attaches on a unique exact match or a unique match whose confirmed
-signals all agree. A text-only candidate stays pending. With no candidates the
-default opens a memory. Use `create=False` to require a match, or `create=True`
-to open distinct work when the only matches are non-exact. Conflicting exact
-matches stay pending. A pending result returns candidates to the caller, which
-can resubmit the record with a reviewed `address`. Record candidates contain
-matching metadata. Use recall to retrieve full fields and summaries.
-
-An explicit `feedback(..., "append", index=...)` updates the descriptions, adds
-aliases or evidence, or confirms signal values on the same memory address. The
-host application is responsible for authorizing this update. The store keeps the
-current index. Pass `Memory(keys=...)` to use a custom two-method key boundary
-such as `PlaceholderKeys`.
-
 ### Hybrid keys
 
-```python
-from actmem import HybridKeys, InMemoryStore, Memory
+`Memory(store=..., llm=..., embed=my_embed)` uses `HybridKeys`. The embedding
+function takes a list of strings and returns their vectors. To configure the
+identifier boost, pass `keys=HybridKeys(embed=my_embed, beta=0.15)`.
 
-memory = Memory(store=InMemoryStore(), llm=my_llm, keys=HybridKeys(embed=my_embed))
-memory.record("ops", {"loan_id": "L-100", "memo": "Working capital"})
-memory.recall("ops", "loan:L-100")
+Hybrid keys persist a normalized vector of the saved summary and field-group
+names, plus any search descriptions supplied by the caller. Scoring embeds the
+flattened query once and computes
+
+```text
+score = max(0, cosine) + beta × fraction of query IDs found in the key
 ```
 
-Hybrid keys embed the saved summary and fields, persist a normalized vector,
-and retain identifiers extracted from source records. Scoring embeds the query
-once per populated manifest and compares it to stored vectors. A write embeds
-the updated body separately. Explicit identifiers take precedence over vector
-similarity for routing, and incompatible identifiers keep overlapping memories
-separate.
+The ID term is zero when either side has no IDs. Different IDs can share one
+memory when the semantic score clears the cutoff. An exact ID alone contributes
+at most 0.15 by default, and a full score can reach 1.15.
+
+`record` selects the highest score at or above the cutoff and opens a memory
+when no candidate qualifies. The cutoff applies to the combined score.
+`IndexInput` optionally supplies IDs, applicability text, aliases, shared
+references, signals, and evidence locators. The application resolves locators
+in their source system. Structured recall accepts an `IndexInput`; free-text
+recall can use explicit tokens such as `workflow:usage-repair`.
+
+Use `create=False` to require one qualifying candidate with an exact ID or
+confirmed signal match, `create=True` to open distinct work, or `address` to
+submit a reviewed match. An ordinary feedback append keeps the stored search
+key. Pass `refresh_key=True` or a confirmed `index` update to refresh it.
+Applications can also supply their own implementation of `KeyBoundary`.
 
 ## Settings
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `match_cutoff` | `0.72` hybrid, `0.5` otherwise | Candidate cutoff for semantic keys and join threshold for hybrid and custom keys. |
-| `recall_min_score` | `0.0` | Raw score floor for non-exact recall matches. |
+| `match_cutoff` | `0.72` hybrid, `0.5` custom | Combined-score cutoff for automatic joins. |
+| `recall_min_score` | `0.0` | Combined-score floor before recall ranking. |
 | `resolved_penalty` | `0.25` | Ranking deduction for resolved memories. |
 | `matches_returned` | `3` | How many containers `recall` returns |
 | `vote_size` | `1.0` | How far `+1` / `downvote` moves standing |
-| `standing_weight` | `0.05` | Weight applied to standing when ranking (must be ≥ 0) |
+| `standing_max` | `0.15` | Maximum standing adjustment in either direction. |
+| `standing_scale` | `5.0` | Scale of the bounded `tanh(standing / standing_scale)` adjustment. |
+| `beta` | `0.15` | Maximum identifier boost. Configure on `HybridKeys`. |
 | `write_retries` | `1` | Retries when write model output can't be read; then the container is left unchanged |
 
 ```python
@@ -168,6 +158,29 @@ mem = Memory(store=..., llm=..., settings=Settings(match_cutoff=0.7))
 `WRITE_INSTRUCTIONS` requests a single structured JSON response. The previous
 `FIELDS_INSTRUCTIONS` and `SUMMARY_INSTRUCTIONS` exports remain available.
 Your `guidance` is appended under a `USER GUIDANCE` heading.
+
+## Synthetic evaluation
+
+Run `python examples/evaluate.py` for a deterministic replay of overlapping
+loans, prepaid workflow edits, and an unrelated bank fee carrying a loan ID.
+The report covers routing, write accuracy, instance selection, field drift over
+100 writes, and agent votes. Use `--models MODULE` with your own `llm`, `embed`,
+and `agent` callables to evaluate model behavior, and `--cutoff` to compare
+thresholds against the reported positive and negative scores.
+
+Run `python eval/runner.py --mode=deterministic` for the SRE suite. It replays
+a frozen dataset of incident, release, and workflow events and exercises all
+six assumptions plus manifest and embedding regressions. Regenerate the fixture
+with `python eval/generator.py`.
+
+For a model benchmark, run `python eval/runner.py --mode=live --models MODULE`.
+The importable module supplies `llm(prompt)` and `embed(texts)`. It can also
+supply `agent(prompt)` for the release-selection and voting checks. The
+runner uses `llm` for those checks by default. Pass `--json` for scenario
+details and raw calibration scores, `--cutoff` to replay with another cutoff,
+or `--byte-ceiling` to change the field-drift storage limit. The recommended
+cutoff is the midpoint of the score tails. Treat the recommendation as a
+starting point, especially when those tails overlap.
 
 ## Not in this build
 
