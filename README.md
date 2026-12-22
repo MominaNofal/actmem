@@ -9,7 +9,7 @@ The application calls three functions:
 |---|---|---|
 | `record(user, record, note=None, *, index=None, address=None, create=None)` | Something happened | `RecordResult` with a disposition, address when assigned, and candidates when available |
 | `recall(user, task)` | The agent is about to act | Ranked memories with addresses, current fields and summaries, indexes, and match reasons |
-| `feedback(user, addresses, action, content=None, *, index=None)` | The agent or reviewer finished | Nothing |
+| `feedback(user, addresses, action, content=None, *, index=None, refresh_key=False)` | The agent or reviewer finished | Nothing |
 
 `action` is `"+1"`, `"downvote"` or `"append"`.
 
@@ -149,8 +149,9 @@ Applications can also supply their own implementation of `KeyBoundary`.
 | `write_retries` | `1` | Retries when write model output can't be read; then the container is left unchanged |
 
 ```python
-from actmem import Settings
-mem = Memory(store=..., llm=..., settings=Settings(match_cutoff=0.7))
+from actmem import Memory, Settings
+
+mem = Memory(store=..., llm=..., embed=my_embed, settings=Settings(match_cutoff=0.7))
 ```
 
 ## Write model instructions
