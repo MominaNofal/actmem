@@ -177,7 +177,7 @@ class Memory:
             container.key = self.keys.key(record, current)
 
         target = address if address is not None else new_address()
-        self._save_container(user, target, container)
+        self._save_container(user, target, container, entries)
         return RecordResult("attached" if address is not None else "opened", target, candidates)
 
     def recall(self, user: str, task: str | IndexInput) -> list[Match]:
@@ -275,8 +275,8 @@ class Memory:
             raise KeyError(address)
         return Container.loads(self.store.load(user, address))
 
-    def _load_all(self, user: str, addresses: Iterable[str]) -> Iterable[tuple[str, Container]]:
-        for address in addresses:
+    def _load_all(self, user: str) -> Iterable[tuple[str, Container]]:
+        for address in self.store.list(user):
             if address == INDEX_ADDRESS:
                 continue
             try:
@@ -286,23 +286,17 @@ class Memory:
 
     def _load_index(self, user: str) -> dict[str, IndexEntry]:
         with _INDEX_LOCK:
-            entries: dict[str, IndexEntry] = {}
-            rebuild = True
             try:
                 raw = json.loads(self.store.load(user, INDEX_ADDRESS))
                 if raw["version"] == 1 and not raw.get("dirty"):
-                    entries = {address: IndexEntry(**entry) for address, entry in raw["entries"].items()}
-                    rebuild = False
+                    return {address: IndexEntry(**entry) for address, entry in raw["entries"].items()}
             except (KeyError, ValueError, TypeError, AttributeError):
                 pass
-            missing = (address for address in self.store.list(user) if address not in entries)
-            recovered = {
+            entries = {
                 address: IndexEntry.from_container(container)
-                for address, container in self._load_all(user, missing)
+                for address, container in self._load_all(user)
             }
-            if rebuild or recovered:
-                entries.update(recovered)
-                self._save_index(user, entries)
+            self._save_index(user, entries)
             return entries
 
     def _save_index(self, user: str, entries: Mapping[str, IndexEntry]) -> None:
@@ -316,9 +310,13 @@ class Memory:
         entries[address] = IndexEntry.from_container(container)
         self._save_index(user, entries)
 
-    def _save_container(self, user: str, address: str, container: Container) -> None:
+    def _save_container(
+        self, user: str, address: str, container: Container,
+        entries: Optional[dict[str, IndexEntry]] = None,
+    ) -> None:
         with _INDEX_LOCK:
-            entries = self._load_index(user)
+            if entries is None:
+                entries = self._load_index(user)
             container.write_count += 1
             serialized = container.dumps()
             # Mark the manifest before the two-address write so a restart can

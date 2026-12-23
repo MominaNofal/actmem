@@ -63,7 +63,7 @@ class HybridAndManifestTests(unittest.TestCase):
         restarted = Memory(store, Model(), keys=HybridKeys(cold_embed), settings=Settings(matches_returned=1))
         self.assertEqual(restarted.recall("user", "loan:B")[0].address, "B")
         self.assertEqual(store.loads, [INDEX_ADDRESS, "B"])
-        self.assertEqual(store.lists, 2)
+        self.assertEqual(store.lists, 1)
         self.assertEqual(cold_embed.calls, [["loan:B"]])
 
     def test_container_round_trips_without_a_version_field(self):
@@ -93,7 +93,8 @@ class HybridAndManifestTests(unittest.TestCase):
         embed.calls.clear()
         result = memory.record("user", {"loan_id": "A", "memo": "updated"}, note="loan note")
         self.assertEqual(result.address, first.address)
-        self.assertEqual([addr for addr in store.loads if addr != INDEX_ADDRESS], [first.address])
+        self.assertEqual(store.loads, [INDEX_ADDRESS, first.address])
+        self.assertEqual(store.lists, 1)
         self.assertEqual(len(embed.calls), 2)
         self.assertTrue(embed.calls[0][0].startswith("loan note\n"))
 
@@ -136,17 +137,20 @@ class HybridAndManifestTests(unittest.TestCase):
         memory.feedback("user", first.address, "append", refresh_key=True)
         self.assertEqual(len(embed.calls), 1)
 
-    def test_reconciles_an_orphan_with_a_clean_manifest(self):
+    def test_clean_manifest_leaves_unindexed_containers_out_of_matching(self):
         store = CountingStore()
         memory = Memory(store, Model(), embed=Embed(), settings=Settings(matches_returned=1))
         kept = memory.record("user", {"task_id": "kept"})
         orphan = Container(key=memory.keys.key({"task_id": "orphan"}), summary="Orphan")
         store.save("user", "orphan", orphan.dumps())
         store.loads.clear()
-        self.assertEqual(memory.recall("user", "task:orphan")[0].address, "orphan")
-        self.assertEqual(store.loads, [INDEX_ADDRESS, "orphan", "orphan"])
-        self.assertNotIn(kept.address, store.loads)
-        self.assertIn("orphan", json.loads(store.load("user", INDEX_ADDRESS))["entries"])
+        self.assertEqual(memory.recall("user", "task:orphan")[0].address, kept.address)
+        self.assertEqual(store.loads, [INDEX_ADDRESS, kept.address])
+        store.loads.clear()
+        self.assertEqual(memory.record("user", {"task_id": "orphan"}).address, kept.address)
+        self.assertEqual(store.loads, [INDEX_ADDRESS, kept.address])
+        self.assertEqual(store.lists, 1)
+        self.assertNotIn("orphan", json.loads(store.load("user", INDEX_ADDRESS))["entries"])
 
     def test_an_exact_identifier_cannot_route_an_unrelated_record(self):
         def embed(texts):

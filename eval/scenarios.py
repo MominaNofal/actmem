@@ -261,10 +261,11 @@ def test_manifest_and_embedding_regression(suite):
     # Simulate a valid container omitted by a clean but incomplete manifest.
     memory.store.save(suite.user, "orphan", body.dumps())
     calls.clear()
-    memory.recall(suite.user, "payments-db-primary incident recovery")
+    recalled = memory.recall(suite.user, "payments-db-primary incident recovery")
     recall_count = len(calls)
     saved = json.loads(memory.store.load(suite.user, "__index__"))["entries"]
     entry_correct = result.address in saved and saved[result.address]["key"] == body.key
+    recall_uses_manifest = "orphan" not in saved and all(match.address != "orphan" for match in recalled)
     try:
         Container.loads('{"version":1,"fields":{}}')
     except ContainerFormatError:
@@ -274,9 +275,9 @@ def test_manifest_and_embedding_regression(suite):
     round_trip = Container.loads(body.dumps()) == body and "version" not in json.loads(body.dumps())
     return report(
         result.address == updated.address and first_count == 1 and update_count == 2 and recall_count == 1
-        and "orphan" in saved and entry_correct and round_trip and rejected_legacy,
+        and recall_uses_manifest and entry_correct and round_trip and rejected_legacy,
         cold_record_embedding_calls=first_count, warm_record_embedding_calls=update_count,
-        recall_embedding_calls=recall_count, orphan_recovered="orphan" in saved, manifest_entry_synced=entry_correct,
+        recall_embedding_calls=recall_count, recall_uses_manifest=recall_uses_manifest, manifest_entry_synced=entry_correct,
         versionless_round_trip=round_trip, legacy_shape_rejected=rejected_legacy,
     )
 

@@ -60,16 +60,19 @@ class MyStore:
     def list(self, user: str) -> list[str]: ...
 ```
 
-Each container is one JSON string. The library reserves `__index__` per user
-for a manifest of keys and ranking metadata. Each manifest read reconciles
-against `list(user)` and loads any missing memory bodies. Recall then loads
-only the selected results. Reconciliation restores missing addresses and does
-not identify stale metadata for addresses already indexed. The manifest also
-rebuilds after an interrupted commit.
+- Each container is one string. Any store that can hold a string works.
+- Containers stay in the store. The adapter has no delete method.
+- When two writes collide, the last one wins.
+- The library reserves `__index__` per user for the index manifest. Matching
+  reads that one string and loads only the selected containers. `_load_all()`
+  skips `__index__` when rebuilding the manifest.
 
-Updates to the same memory use last-write-wins semantics. `InMemoryStore` and
-`JSONFileStore` are included. The file store reads one file per user, so smaller
-address-level reads require a store that can fetch addresses independently.
+`record()` loads the manifest once and reuses it for the write. `recall()`
+loads the manifest before ranking. A missing manifest is rebuilt from
+`list(user)`.
+
+`InMemoryStore` and `JSONFileStore` are included. The file store reads one file
+per user. An adapter that fetches addresses independently can do smaller reads.
 
 ## Container format
 
