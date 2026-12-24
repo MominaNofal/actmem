@@ -125,7 +125,11 @@ memory when the semantic score clears the cutoff. An exact ID alone contributes
 at most 0.15 by default, and a full score can reach 1.15.
 
 `record` selects the highest score at or above the cutoff and opens a memory
-when no candidate qualifies. The cutoff applies to the combined score.
+when no candidate qualifies, subject to the write model's decision. The cutoff
+applies to the combined score. In the same call that would write the memory,
+the model can return `{"skip": true}` for duplicates or events that add no
+durable information. `record()` then returns `skipped` without saving a
+memory, refreshing its key, or incrementing `write_count`.
 `IndexInput` optionally supplies IDs, applicability text, aliases, shared
 references, signals, and evidence locators. The application resolves locators
 in their source system. Structured recall accepts an `IndexInput`; free-text

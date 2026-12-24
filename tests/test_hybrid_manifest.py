@@ -3,6 +3,7 @@
 import json
 import math
 import unittest
+from unittest.mock import Mock, patch
 
 from actmem import Container, ContainerFormatError, HybridKeys, InMemoryStore, Memory, Settings
 from actmem.store import INDEX_ADDRESS
@@ -49,6 +50,45 @@ class Embed:
 
 
 class HybridAndManifestTests(unittest.TestCase):
+    def test_skip_without_a_match_leaves_the_store_empty(self):
+        store = CountingStore()
+        llm = Mock(return_value='{"skip": true}')
+        embed = Embed()
+        memory = Memory(store, llm, embed=embed)
+
+        result = memory.record("user", {"event": "heartbeat"})
+
+        self.assertEqual(result.disposition, "skipped")
+        self.assertIsNone(result.address)
+        self.assertEqual(store.list("user"), [])
+        self.assertEqual(embed.calls, [])
+        llm.assert_called_once()
+        self.assertIn('{"skip": true}', llm.call_args.args[0])
+
+    def test_skip_with_a_match_leaves_the_container_and_index_intact(self):
+        store = CountingStore()
+        embed = Embed()
+        memory = Memory(store, Model(), embed=embed)
+        observation = {"task_id": "A", "status": "saved"}
+        opened = memory.record("user", observation)
+        original = store.load("user", opened.address)
+        manifest = store.load("user", INDEX_ADDRESS)
+        embed.calls.clear()
+        memory.llm = Mock(return_value='{"skip": true}')
+
+        with patch.object(store, "save", wraps=store.save) as save:
+            result = memory.record("user", observation)
+
+        self.assertEqual(result.disposition, "skipped")
+        self.assertIsNone(result.address)
+        self.assertEqual([candidate.address for candidate in result.candidates], [opened.address])
+        save.assert_not_called()
+        memory.llm.assert_called_once()
+        self.assertEqual(len(embed.calls), 1)
+        self.assertEqual(store.load("user", opened.address), original)
+        self.assertEqual(store.load("user", INDEX_ADDRESS), manifest)
+        self.assertEqual(Container.loads(original).write_count, 1)
+
     def test_builds_missing_manifest_and_then_reads_only_top_match(self):
         store = CountingStore()
         embed = Embed()

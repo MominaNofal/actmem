@@ -121,6 +121,16 @@ Return only the JSON object.
 """
 
 
+RECORD_SKIP_INSTRUCTIONS = """\
+For an incoming record, first decide whether it adds a new fact worth keeping
+or materially changes the current memory. If it only repeats known facts,
+reports routine activity with no durable consequence, or contains nothing
+useful for future work, return only {"skip": true} instead of the update.
+Apply this rule even when the current memory is empty. Keep meaningful new
+facts, corrections, decisions, user preferences, and changes in status.
+"""
+
+
 def write_prompt_for_record(
     record: Mapping[str, Any], note: Optional[str], current_fields: Fields,
     current_kind: str, current_status: str, guidance: Optional[str],
@@ -128,6 +138,7 @@ def write_prompt_for_record(
     return _write_prompt(
         {"record": record, "record_kind": note},
         current_fields, current_kind, current_status, guidance,
+        instructions=WRITE_INSTRUCTIONS + RECORD_SKIP_INSTRUCTIONS,
     )
 
 
@@ -144,8 +155,9 @@ def write_prompt_for_append(
 def _write_prompt(
     update: Mapping[str, Any], fields: Fields, kind: str, status: str,
     guidance: Optional[str],
+    *, instructions: str = WRITE_INSTRUCTIONS,
 ) -> str:
     payload = {"current": {"fields": fields, "kind": kind, "status": status}, **update}
-    return WRITE_INSTRUCTIONS + _guidance_block(guidance) + "\nINPUT\n" + json.dumps(
+    return instructions + _guidance_block(guidance) + "\nINPUT\n" + json.dumps(
         payload, ensure_ascii=False, default=str,
     )

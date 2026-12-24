@@ -71,7 +71,7 @@ class Match:
 
 @dataclass(frozen=True)
 class RecordResult:
-    disposition: Literal["opened", "attached", "pending", "write_failed"]
+    disposition: Literal["opened", "attached", "pending", "skipped", "write_failed"]
     address: Optional[str] = None
     candidates: tuple[Match, ...] = ()
 
@@ -130,14 +130,14 @@ class Memory:
         address: Optional[str] = None,
         create: Optional[bool] = None,
     ) -> RecordResult:
-        """Record an observation or return its candidate addresses for review."""
+        """Record an observation, skip it, or return its candidates for review."""
         if not isinstance(record, Mapping):
             raise TypeError("record must be a JSON object (a mapping)")
         assert self.keys is not None and self.settings.match_cutoff is not None
         hybrid = isinstance(self.keys, HybridKeys)
         if not hybrid and any(value is not None for value in (index, address, create)):
             raise ValueError("index routing options require HybridKeys")
-        entries = self._load_index(user)
+        entries = self._load_index(user, persist_rebuild=False)
         if address is not None and address not in entries:
             raise KeyError(address)
         matches = self._match_entries(entries, record, note, index=index)
@@ -163,11 +163,13 @@ class Memory:
             record, note, container.fields, container.kind, container.status, self.guidance,
         )
         try:
-            result = self._write_container(prompt)
-            self._apply_write(container, result)
+            result = self._write_container(prompt, allow_skip=True)
         except WriteModelError as exc:
-            log.warning("record for user %s skipped: %s", user, exc)
+            log.warning("record for user %s failed: %s", user, exc)
             return RecordResult("write_failed", candidates=candidates)
+        if result is None:
+            return RecordResult("skipped", candidates=candidates)
+        self._apply_write(container, result)
 
         if isinstance(self.keys, HybridKeys):
             container.key = self.keys.key_from_container(
@@ -231,10 +233,12 @@ class Memory:
                         content, container.fields, container.kind, container.status, self.guidance,
                     )
                     try:
-                        self._apply_write(container, self._write_container(prompt))
+                        result = self._write_container(prompt)
                     except WriteModelError as exc:
                         log.warning("append to %s for user %s skipped: %s", address, user, exc)
                         continue
+                    assert result is not None
+                    self._apply_write(container, result)
                 if isinstance(self.keys, HybridKeys) and (refresh_key or index is not None):
                     container.key = self.keys.key_from_container(
                         container.summary, container.fields, {}, container.key, index=index, confirmed=True,
@@ -284,7 +288,7 @@ class Memory:
             except (KeyError, ValueError) as exc:
                 log.warning("skipping unreadable container %s for user %s: %s", address, user, exc)
 
-    def _load_index(self, user: str) -> dict[str, IndexEntry]:
+    def _load_index(self, user: str, *, persist_rebuild: bool = True) -> dict[str, IndexEntry]:
         with _INDEX_LOCK:
             try:
                 raw = json.loads(self.store.load(user, INDEX_ADDRESS))
@@ -296,7 +300,8 @@ class Memory:
                 address: IndexEntry.from_container(container)
                 for address, container in self._load_all(user)
             }
-            self._save_index(user, entries)
+            if persist_rebuild:
+                self._save_index(user, entries)
             return entries
 
     def _save_index(self, user: str, entries: Mapping[str, IndexEntry]) -> None:
@@ -332,11 +337,11 @@ class Memory:
         container.kind = result.kind
         container.status = result.status
 
-    def _write_container(self, prompt: str) -> WriteResult:
+    def _write_container(self, prompt: str, *, allow_skip: bool = False) -> Optional[WriteResult]:
         last: Optional[Exception] = None
         for _ in range(self.settings.write_retries + 1):
             try:
-                return _parse_write(self.llm(prompt))
+                return _parse_write(self.llm(prompt), allow_skip=allow_skip)
             except Exception as exc:  # model or parse failure
                 last = exc
         raise WriteModelError(str(last)) from last
@@ -356,10 +361,17 @@ def _parse_object(text: str) -> Any:
     return json.loads(text)
 
 
-def _parse_write(text: str) -> WriteResult:
+def _parse_write(text: str, *, allow_skip: bool = False) -> Optional[WriteResult]:
     value = _parse_object(text)
     if not isinstance(value, dict):
         raise ValueError("write response must be a JSON object")
+    skip = value.get("skip", False)
+    if not isinstance(skip, bool):
+        raise ValueError("skip must be a JSON boolean")
+    if skip:
+        if not allow_skip:
+            raise ValueError("skip is only supported for record writes")
+        return None
     kind, status = value.get("kind"), value.get("status")
     if kind not in ("case", "workflow") or status not in ("active", "resolved"):
         raise ValueError("invalid kind or status in write response")
